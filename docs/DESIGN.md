@@ -9,17 +9,26 @@ This merges three inputs.
 
 Facts below carry their origin. Claims I could not open at the source are marked *(unverified)*.
 
+## Decisions fixed by Jordi (Dec 9)
+
+1. **Data**: realistic mock data. No API sign-ups, no keys.
+2. **Hosting**: the MCP server deploys to Jordi's Vercel Hobby account through the Vercel connector, free tier only.
+3. **Testing**: no ChatGPT testing tonight. Use MCP Inspector and a local widget harness. ChatGPT and Claude runs come later, if at all.
+4. **Build tool**: the code is written in claude.ai/code in the box browser, already signed in. No `claude` CLI login.
+
+These override anything below that says otherwise.
+
 ## 1. Summary
 
 1. One product promise: **every criterion accounted for**. Each search returns a receipt that marks each ask as applied, approximated, unverified or declined. Each card says why it fits and what to watch out for.
 2. Four tools, all read-only and login-free: `search_homes`, `get_home`, `compare_homes`, `estimate_monthly_cost`.
 3. One widget resource with three views (results, detail, compare). The search tool renders the widget itself, so a search is one tool call, not two.
 4. Results show inline as a card list. Fullscreen adds a pin map beside the list.
-5. Listings come from a committed demo snapshot behind a `ListingSource` interface. A RentCast adapter plugs into the same interface when a key exists. Demo data is labelled as demo on every card.
+5. Listings come from a committed mock snapshot behind a `ListingSource` interface. No account or key is needed. A RentCast adapter can plug into the same interface later. Mock data is labelled as demo on every card.
 6. Checks that run without keys: itemized monthly cost, FEMA flood zone (queried once at build, cached), distance-based commute estimate.
 7. No server-side LLM, database or embeddings. ChatGPT parses the request into the tool schema, and the server filters, ranks and explains with plain code.
-8. Hosted as a Vercel Function at `/mcp` (stateless Streamable HTTP). A local server plus a Cloudflare quick tunnel is the fallback for developer-mode testing.
-9. Tests run at three levels: unit tests, a real MCP client against the running server, and a Playwright render of the widget with a host harness.
+8. Hosted as a Vercel Function at `/mcp` on Jordi's Hobby plan (stateless Streamable HTTP). Local runs use MCP Inspector.
+9. Tests run at four levels: unit tests, a real MCP client against the running server, MCP Inspector for hands-on checks, and a Playwright render of the widget in a local host harness.
 10. Cut on purpose: saved searches and alerts, photos, schools, transit, crime, directory submission, ads, referral revenue.
 
 ## 2. Where the inputs disagree
@@ -27,7 +36,7 @@ Facts below carry their origin. Claims I could not open at the source are marked
 | # | Topic | Page | Slides | Branch | Choice and why |
 |---|---|---|---|---|---|
 | 1 | Realtor.com has a ChatGPT app? | Yes | **No** (slide 9) | Yes (Mar 2026) | **Yes.** Realtor.com's press release is dated Mar 30, 2026, and HousingWire and Inman covered it (web search, Dec 9). The slide is wrong. Zillow, Redfin, Realtor.com and Apartments.com are all in ChatGPT, and each routes users back to its own site. |
-| 2 | Listing source | RentCast schema, MVP | RentCast, ATTOM, MLS via RESO later | RentCast snapshot of 4-6 metros | **Demo snapshot now, RentCast adapter ready.** No keyless US listings API exists. Scraper APIs break terms and MLS feeds take weeks (Branch `02`). Demo data needs no key and cannot run out of quota. See section 3. |
+| 2 | Listing source | RentCast schema, MVP | RentCast, ATTOM, MLS via RESO later | RentCast snapshot of 4-6 metros | **Mock snapshot, per Jordi's decision.** RentCast stays a later option. No keyless US listings API exists. Scraper APIs break terms and MLS feeds take weeks (Branch `02`). Demo data needs no key and cannot run out of quota. See section 3. |
 | 3 | Storage and search | In-memory ranking | Postgres + PostGIS, BM25 + embeddings + cross-encoder | Local snapshot | **In-memory typed array.** About 120 listings, one Vercel Function, 1.5 days. A database or reranker adds setup and cold-start time and no visible gain. |
 | 4 | Render path | Separate `render_listings_widget(ids)`, model calls search first | "Send it all up front", first response feeds the widget | Separate `show_homes(ids)` | **Search renders itself.** A second call adds latency, and the model can skip it. The ID-only guard still holds because the server builds the cards from its own data. |
 | 5 | Tool set | adds `save_search` (write), `explain_area` | `get_home`, `compare_homes`, `monthly_cost`, `commute` | adds `show_homes`, no save | **Four tools.** Saved searches need storage and email, and a write tool adds approval friction. Context lives in the conversation, so the model re-passes the full criteria each turn. `explain_area` and `commute` become fields on results. |
@@ -48,14 +57,14 @@ Facts below carry their origin. Claims I could not open at the source are marked
 
 | Source | Needs | Role |
 |---|---|---|
-| Committed demo snapshot, `data/demo-listings.json` | Nothing | **Default.** About 120 synthetic listings in two metros (Austin, SF Peninsula), rent and buy. Coordinates sit in real neighborhoods. Every record carries `source.kind = "demo"`. |
-| RentCast `/listings/sale` and `/listings/rental/long-term` | **API key**, free Developer plan, 50 requests a month, overage billed with no hard cap (Branch `02`, unverified) | Optional. `scripts/snapshot-rentcast.ts` writes a snapshot file in the same shape. Records have no photos, no description and no pet or fee fields (Page, schema checked Dec 9). |
-| FEMA NFHL point query | Nothing (keyless) | Flood zone. `scripts/enrich-flood.ts` runs once per listing at build time and stores `{zone, as_of}`. A timeout stores `status: "unverified"`. |
+| Committed mock snapshot, `data/demo-listings.json` | Nothing | **The only source in v1.** About 120 realistic synthetic listings in two metros (Austin, SF Peninsula), rent and buy. Prices, sizes and days on market follow market ranges. Coordinates sit in real neighborhoods. Every record carries `source.kind = "demo"`. A generator script with a fixed seed makes the file, so it can be rebuilt. |
+| RentCast `/listings/sale` and `/listings/rental/long-term` | **API key**, free plan, 50 requests a month, overage billed with no hard cap (Branch `02`, unverified) | **Out of scope for v1** (no sign-ups). The `ListingSource` interface keeps the door open. Records have no photos, no description and no pet or fee fields (Page, schema checked Dec 9). |
+| FEMA NFHL point query | Nothing (keyless) | Optional, build time only. `scripts/enrich-flood.ts` queries each mock coordinate once and stores `{zone, as_of}`. If it fails or the box has no network, the generator assigns a zone from a small table and marks it `source: "mock"`, so the demo never claims a FEMA check it did not run. |
 | FRED 30-year rate | Free key | Not used. Rate is a constant with a date, editable in the cost tool input. |
 
 Demo listings are synthetic, so "never invent listings" holds only if the label is impossible to miss. Every card and the receipt header show `Demo data, not for sale`. The README says this on its first screen.
 
-Flag for Jordi: the brief says "finds US homes". A grader may read demo data as a miss. A free RentCast key turns on real listings with no code change. This is the single highest-value human step.
+Risk, accepted by Jordi: the brief says "finds US homes", and a grader may read mock data as a miss. The README states the choice and the tradeoff on its first screen, and shows the `ListingSource` seam where a licensed feed plugs in.
 
 ### Data shape
 
@@ -167,13 +176,13 @@ This section decides the grade, so it gets the most care.
 
 | Piece | Choice |
 |---|---|
-| Runtime | Node 24, TypeScript, `@modelcontextprotocol/sdk` and `@modelcontextprotocol/ext-apps` (versions pinned at install; npm shows 1.32.2 and 2.0.4 today). |
+| Runtime | Node 24, TypeScript, built in claude.ai/code, `@modelcontextprotocol/sdk` and `@modelcontextprotocol/ext-apps` (versions pinned at install; npm shows 1.32.2 and 2.0.4 today). |
 | Transport | Stateless Streamable HTTP at `/mcp`. A new server instance per request, no session store. |
 | Widget build | Vite with `vite-plugin-singlefile` produces one HTML string served at `resources/read` with MIME `text/html;profile=mcp-app`. |
-| Production | **Vercel Function**, one deployment, no env vars needed in demo mode. Freeze the production URL early. ChatGPT now derives the widget origin from the server URL and the cutover is Dec 15 (Branch `01`, unverified), so pick the final domain before any allowlisting. |
-| Dev and fallback | `npm run dev` on port 3000, exposed with `cloudflared tunnel --url http://localhost:3000` (quick tunnel, no account). `cloudflared` is not on the box yet. `npx localtunnel` is the second choice. |
-| In ChatGPT | Settings, Connectors, add custom MCP server by URL, no auth. Branch `01` says this is listed for Business and Enterprise/Edu on web, and Plus and Pro reports conflict (unverified). |
-| Fallback client | Claude custom connector by URL (works on Free per Branch `01`, unverified) and MCPJam. A recorded Loom of real ChatGPT conversations is the last fallback and is needed anyway. |
+| Production | **Vercel Function** on Jordi's Hobby plan, deployed through the Vercel connector, free tier only. One deployment, no env vars. Keep the bundle small and the response fast, because Hobby limits function duration and size (check current limits before deploy, unverified). Freeze the production URL early. ChatGPT now derives the widget origin from the server URL and the cutover is Dec 15 (Branch `01`, unverified), so pick the final domain before any allowlisting. |
+| Local testing | `npm run dev` on port 3000, then **MCP Inspector** (`npx @modelcontextprotocol/inspector`) pointed at `http://localhost:3000/mcp`. The widget harness (section 7) renders the UI. No tunnel is needed. |
+| In ChatGPT (later, not tonight) | Settings, Connectors, add custom MCP server by URL, no auth. Branch `01` says this is listed for Business and Enterprise/Edu on web, and Plus and Pro reports conflict (unverified). A quick tunnel (`cloudflared tunnel --url http://localhost:3000`) is the fallback if the Vercel URL is not ready. |
+| Other clients (later) | Claude custom connector by URL (works on Free per Branch `01`, unverified) and MCPJam render the same MCP Apps resource. |
 
 ## 7. Test plan
 
@@ -197,27 +206,28 @@ This section decides the grade, so it gets the most care.
 - Click View and assert a `tools/call get_home` message leaves the iframe. Click Compare twice and assert a `ui/message` leaves it. Request fullscreen and assert the pin map shows six pins.
 - Screenshots at 390 px and 900 px wide, saved to `docs/screens/` for the README.
 
-**Manual in ChatGPT** (on the final URL): 12 golden prompts (direct, indirect, negative) scored on "tool called when expected". Log results in a table. Change one metadata field at a time and rerun, as Slides 19 advise.
+**MCP Inspector** (local, this is the hands-on check tonight): connect to `/mcp`, list tools, run the 28-query bank inputs by hand for a sample of 6, and read the raw `structuredContent` and `_meta`.
 
-Done means all automated levels green on CI-equivalent `npm test` and one clean ChatGPT or Claude run of the demo script.
+**Later, if a ChatGPT or Claude workspace is available:** 12 golden prompts (direct, indirect, negative) scored on "tool called when expected". Log results in a table. Change one metadata field at a time and rerun, as Slides 19 advise. This is not a gate for the first submission, and the README says it was not run.
+
+Done means `npm test` is green at all automated levels and an Inspector run of the demo script matches the widget harness output. The widget's behavior inside real ChatGPT stays unverified until someone runs it there.
 
 ## 8. Build order
 
-1. Scaffold, types, fixtures, filter and rank, unit tests. *(Thu morning)*
-2. MCP server, tools, E2E test, local tunnel connected to a real client. *(Thu midday)*
+1. Scaffold, types, mock-data generator, filter and rank, unit tests. *(Thu morning)*
+2. MCP server, tools, protocol E2E test, Inspector check. *(Thu midday)*
 3. Widget results view with harness test, then detail, compare, fullscreen. *(Thu afternoon)*
-4. Vercel deploy, flood enrichment, 28-query bank, golden prompts. *(Thu night)*
-5. Copy polish, README with cuts and measurement plan, screenshots, Loom. *(Fri)*
+4. Vercel Hobby deploy, 28-query bank, harness screenshots. *(Thu night)*
+5. Copy polish, README with cuts, measurement plan and the "not run in ChatGPT" note, Loom if a ChatGPT workspace is available. *(Fri)*
 
 ## 9. What needs the human
 
 | Item | Why | Blocking? |
 |---|---|---|
-| ChatGPT plan that can add a custom MCP server, and which workspace the reviewer will use | Decides whether the primary path works in ChatGPT | Yes for the live demo |
-| Free RentCast key | Turns demo data into real listings. No card confirmed in research *(unverified)*. Overage is billed with no cap, so check the plan before use | No, but raises credibility |
-| Vercel account sign-in for the deploy | Hosting | Yes for the hosted URL |
-| Optional Mapbox token | Real drive times and tile map in v2 | No |
-| Record the Loom | Last-resort evidence | No |
+| Approve the Vercel deploy on the Hobby account | Hosting, free tier | Yes for the hosted URL |
+| A ChatGPT plan or workspace that can add a custom MCP server | Only for a real ChatGPT run, which is out of scope tonight | No for the build, yes for claiming ChatGPT behavior |
+| Record the Loom | Needs a real client run | No |
+| Optional RentCast key or Mapbox token | Real listings, real drive times | No. Out of scope per decisions |
 
 ## 10. Cut, and why
 
