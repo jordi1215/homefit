@@ -101,7 +101,7 @@ interface Listing {
 }
 ```
 
-An absent tag is unknown. A hard `must_have` on an unknown tag does not exclude the home. The home stays in the results with a grey "not stated" chip. This matches Branch's rule that an unchecked criterion never hard-filters.
+An absent tag is unknown. A hard `must_have` on an unknown tag does not exclude the home. The home stays in the results with a grey "not stated" chip. This matches Branch's rule that an unchecked criterion never hard-filters. The exception is `must_have_strict: true`, which the user asks for ("only show homes that confirm it", or the widget's "not stated" chip): then an unknown must-have or pet tag excludes the home, and the receipt says "confirmed only".
 
 Freshness rule (the HiringCafe signal): hide listings whose `lastSeenDate` is older than 14 days and report the count as `hidden_stale`.
 
@@ -120,6 +120,7 @@ input {
   beds_min?: number; baths_min?: number; sqft_min?: number;
   property_types?: ("house"|"condo"|"townhouse"|"apartment")[];
   must_have?: Tag[];                   // hard
+  must_have_strict?: boolean;          // default false: unknown must_have/pets tags exclude
   nice_to_have?: Tag[];                // soft, affects rank only
   pets?: ("dog"|"cat")[];
   commute?: { to: string; max_minutes: number }[];   // at most 2

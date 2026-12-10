@@ -55,6 +55,17 @@ interface Filter {
   miss: (l: Listing) => { label: string; off: number };
   /** The search without this filter. */
   drop: (input: SearchInput) => SearchInput;
+  /** For a confirmed-only tag filter: its test once must_have_strict is dropped (a "no" fails, unstated passes). */
+  loose?: (l: Listing) => boolean;
+}
+
+/** The filter that stands for must_have_strict, so relaxation can offer to drop it. */
+const STRICT = "must_have_strict";
+
+/** Whether a home passes every filter but those in `skip`. Skipping STRICT puts tag filters back on their loose test. */
+function passes(filters: Filter[], l: Listing, skip: Filter[] = []): boolean {
+  const loose = skip.some((f) => f.field === STRICT);
+  return filters.every((f) => skip.includes(f) || (loose && f.loose ? f.loose(l) : f.test(l)));
 }
 
 /** Remove a key, or one entry of an array key (dropping the key when it empties). */
@@ -79,7 +90,7 @@ function missUsd(n: number): string {
 interface Plan {
   filters: Filter[];
   criteria: Criterion[];
-  /** Tags that must hold (from must_have and pets), with their criterion field; unknown stays in. */
+  /** Tags that must hold (from must_have and pets), with their criterion field; unknown stays in unless must_have_strict. */
   required: { tag: Tag; field: string }[];
   anchors: { anchor: Anchor; max: number; field: string }[];
 }
@@ -126,6 +137,7 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
   const required: Plan["required"] = [];
   const anchors: Plan["anchors"] = [];
   const rent = input.mode === "rent";
+  const strict = input.must_have_strict === true;
 
   criteria.push({ field: "mode", ask: rent ? "For rent" : "For sale", kind: "hard", status: "applied" });
   criteria.push({ field: "place", ask: place.label, kind: "hard", status: place.status, note: place.note });
@@ -230,10 +242,23 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
       return;
     }
     required.push({ tag, field });
-    filters.push({ field, label: ask, test: (l) => tagState(l, tag) !== "no", miss: () => ({ label: NO_TAG[tag], off: 1 }), drop });
-    criteria.push({ field, ask, kind: "hard", status: "applied", note: "Homes that don't say stay in, marked not stated." });
+    const loose = (l: Listing) => tagState(l, tag) !== "no";
+    filters.push({
+      field,
+      label: ask,
+      test: strict ? (l) => tagState(l, tag) === "yes" : loose,
+      loose: strict ? loose : undefined,
+      miss: (l) => ({ label: tagState(l, tag) === "no" ? NO_TAG[tag] : notStatedWatch(tag), off: 1 }),
+      drop,
+    });
+    criteria.push(
+      strict
+        ? { field, ask: `${ask} (confirmed only)`, kind: "hard", status: "applied", note: "Confirmed only: homes that don't say are left out." }
+        : { field, ask, kind: "hard", status: "applied", note: "Homes that don't say stay in, marked not stated." },
+    );
   };
 
+  const tagsAt = filters.length;
   for (const tag of input.must_have ?? []) {
     requireTag(`must_have:${tag}`, tag, TAG_LABELS[tag], (i) => without(i, "must_have", (t: Tag) => t !== tag));
   }
@@ -249,6 +274,22 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
         status: "unverified",
         note: "Owners set their own pet rules. HOA pet rules are not in the data.",
       });
+  }
+
+  if (strict) {
+    if (required.length) {
+      // Never fails on its own: dropping it puts the tag filters back on their loose test. It goes
+      // before them so that on a tie relaxation offers it, which keeps the must-haves.
+      filters.splice(tagsAt, 0, { field: STRICT, label: "Confirmed only", test: () => true, miss: () => ({ label: "", off: 0 }), drop: (i) => without(i, STRICT) });
+    } else {
+      criteria.push({
+        field: STRICT,
+        ask: "Confirmed only",
+        kind: "hard",
+        status: "unverified",
+        note: "No must-have or rental pet rule to confirm, so this changed nothing.",
+      });
+    }
   }
 
   for (const tag of input.nice_to_have ?? []) {
@@ -510,7 +551,7 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
   const p = plan(input, place);
   const pool = source.all().filter((l) => l.mode === input.mode && place.test(l));
   const fresh = pool.filter((l) => !isStale(l, source.asOf));
-  const passesAll = (l: Listing, skip: Filter[] = []) => p.filters.every((f) => skip.includes(f) || f.test(l));
+  const passesAll = (l: Listing, skip: Filter[] = []) => passes(p.filters, l, skip);
 
   const matches = fresh.filter((l) => passesAll(l));
   const hidden_stale = pool.filter((l) => isStale(l, source.asOf) && passesAll(l)).length;

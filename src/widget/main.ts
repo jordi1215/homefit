@@ -162,12 +162,12 @@ function compare(o: SearchOutput, homes: HomeCard[], fallback: string): void {
  * and tells the model the search changed. A host that can't call tools gets
  * the request as a chat message instead.
  */
-function research(args: SearchInput, fallback: string): void {
+function research(args: SearchInput, fallback: string, note = fallback): void {
   if (!host.canCallTools()) {
     host.sendMessage(fallback);
     return;
   }
-  host.setContext("The user re-ran the search from the HomeFit widget: " + fallback, { search: args });
+  host.setContext("The user re-ran the search from the HomeFit widget: " + note, { search: args });
   void callTool("search_homes", args);
 }
 
@@ -364,12 +364,14 @@ function firstWatch(home: HomeCard): string | undefined {
   return home.watch_out.find((w) => !shown.has(w));
 }
 
-type ChipTap = { kind: "ask" | "tighten"; label: string; message: string };
+type ChipTap = { kind: "ask" | "tighten"; label: string; message: string; args?: SearchInput; note?: string };
 
 /**
- * The follow-up a why-matched chip sends when tapped. A "not stated" chip asks
- * about that home; a met price, beds or commute chip tightens that criterion.
- * Facts and other met chips have none.
+ * The follow-up a why-matched chip sends when tapped. A "not stated" must-have
+ * or pet chip re-runs the search confirmed-only (must_have_strict), or asks
+ * about that home where the host can't call tools; other "not stated" chips
+ * ask. A met price, beds or commute chip tightens that criterion. Facts and
+ * other met chips have none.
  */
 function chipTap(o: SearchOutput, home: HomeCard, c: MatchChip): ChipTap | undefined {
   const e = o.echo;
@@ -383,10 +385,16 @@ function chipTap(o: SearchOutput, home: HomeCard, c: MatchChip): ChipTap | undef
       : c.field === "avoid_flood_zone" ? "that it is outside a high-risk flood zone"
       : undefined;
     if (!what) return undefined;
+    const message = "Does " + home.address + " confirm " + what + "? If not, only show homes that confirm it.";
+    if (!tag || !host.canCallTools()) return { kind: "ask", label: "Ask whether " + home.address + " confirms it", message };
+    const must = e.must_have ?? [];
+    const addTag = c.field.startsWith("must_have:") && !must.includes(tag);
     return {
       kind: "ask",
-      label: "Ask whether " + home.address + " confirms it",
-      message: "Does " + home.address + " confirm " + what + "? If not, only show homes that confirm it.",
+      label: "Show only homes that confirm " + what,
+      message,
+      args: { ...e, ...(addTag ? { must_have: [...must, tag] } : {}), must_have_strict: true },
+      note: "show only homes whose listing confirms " + what + ".",
     };
   }
   if (c.status !== "met") return undefined;
@@ -729,7 +737,8 @@ root.addEventListener("click", (e) => {
     const home = o.homes[i!];
     const chip = home?.matched[j!];
     const tap = home && chip ? chipTap(o, home, chip) : undefined;
-    if (tap) host.sendMessage(tap.message);
+    if (tap?.args) research(tap.args, tap.message, tap.note);
+    else if (tap) host.sendMessage(tap.message);
     return;
   }
   const follow = t.getAttribute("data-follow");
