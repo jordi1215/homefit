@@ -139,7 +139,11 @@ structuredContent {
            monthly?: { total: number; parts: Record<string, number> },
            flood?: string, commute_min?: number[] }[];
   total_matches: number; hidden_stale: number;
-  relaxation?: { drop: string; adds: number };   // only when matches are fewer than 3
+  // The next three only when fewer than 3 match:
+  relaxation?: { drop: string; field: string; also?: { drop: string; field: string };
+                 adds: number; args: <the input, minus the dropped criteria> };
+  nearby?: { place: string; label: string; matches: number; args: <the input, place changed> };
+  near_misses: (<home card> & { misses: { field: string; label: string }[] })[];  // 0-3, never matches
   data: { kind: "demo"|"rentcast"; asOf: string };
   echo: <the input>;                             // so the model keeps context for "cheaper"
 }
@@ -147,7 +151,12 @@ _meta { ui: { resourceUri: "ui://homefit/app.html" }, "ui/*": heavy fields for t
 ```
 
 - `why_match` and `watch_out` come from templates over checked fields. A line exists only if a field backs it. Example: `Flood zone X, minimal risk (FEMA, checked Dec 9)`.
-- `relaxation` drops each hard filter once, counts the matches it gains, and returns the best one. This is the "which constraint to relax" line.
+- No search ends in a dead end. When 0-2 homes match, the result carries up to three ways forward, each only when the data backs it:
+  - `relaxation` drops each hard filter once, counts the matches it gains, and returns the best one. If no single drop adds a home, it tries every pair and returns the best pair, with the second filter in `also` ("drop 3+ beds and the Stanford limit: adds 2"). `args` is the search with those criteria removed, ready to re-run. Absent when no drop of one or two filters adds a home.
+  - `near_misses`: up to 3 homes from the same place that fail one or two hard filters, fewest misses first, then the smallest total shortfall (price and commute by how far over in tenths of the limit, beds by the count short, a confirmed missing must-have as one step). Each names exactly what it misses, with numbers: "2 bd (you asked 3+)", "$1.18M, $80K over", "~50 min to Stanford (limit 25)", "Listing says no garage". They are never in `homes` or `total_matches`. Homes already shown (`exclude_ids`), stale homes and homes failing three or more filters are left out.
+  - `nearby`: the nearest covered neighborhood within 15 km of the searched place, not already inside it, where the same search has more matches than here, e.g. "Menlo Park, CA has 2 that fit the same search". Absent when no such area exists, or when the place is a whole metro.
+- The text output adds the pair drop, the nearby line, and the near misses under "Not matches, closest:", one line each with their misses.
+- Unknown top-level arguments (a nested `criteria` object, `yard` for `fenced_yard`) are not rejected and not dropped silently. Each gets a receipt line with status `unsupported`, field `unknown:<key>`, and a note saying it was not applied, with a hint where one fits. The text output lists them as "Ignored, not search_homes fields". `echo` and the suggested `args` carry only known fields.
 - `other_requests` goes through a small lexicon. Person-based words ("safe", "good neighborhood", "family-friendly", "people like us", religion, ethnicity) get `declined` with one line saying why, plus checkable alternatives. The rest of the search still runs. No crime filter exists. Everything else gets `unsupported` (for example "lots of light").
 - Place resolution uses a gazetteer of the demo neighborhoods. An unknown place returns an error result with the list of covered metros, not an empty widget.
 
@@ -188,6 +197,8 @@ This section decides the grade, so it gets the most care.
 - **Compare follow-ups** use `ui/message`, styled like the results row: "Tour-ready checklist for #1" sends "Make a tour-ready checklist for <address> (<id>): what to check in person and what to ask before applying." (before making an offer, for a sale), plus any criteria the listing doesn't confirm. "Show more like #2" sends "Show more homes like <address> (<id>): <beds> <type> in <neighborhood>, <city>, <monthly>/mo, with <up to two confirmed features>."
 - **Fullscreen.** `ui/request-display-mode` expands to list plus SVG pin map. Pin and card highlight each other. Prices sit on the pins.
 - **Follow-up buttons** use `ui/message`: "Show cheaper", "Why was this left out?". Each sends a plain sentence as if the user typed it. "Compare top N" and "Compare selected" open the compare view directly (see above).
+- **Relax and nearby buttons** ("Drop the “2+ beds” filter", "Drop 3+ beds and the Stanford limit", "Search Menlo Park (2 fit)") re-run `search_homes` over `tools/call` with the result's `args`, replace the list with the new result, and post `ui/update-model-context` with `{ search: args }`. A host that can't call tools gets a plain sentence as `ui/message` instead.
+- **Close, but not a match.** When the result has near misses, a section with that title sits under the cards, or in place of the empty state when nothing matches. Each near miss is a dashed, flat card with no Compare box, and each miss is a red "✗" chip with the numbers. With no matches, the compare and map bar is hidden. Readable at 400 px: one column, chips wrap.
 - **Mobile-first.** 71% of Apartments.com renters search on phones (Slides 5). Cards are one column under 480 px and touch targets are 44 px.
 - **No-widget hosts** get the same facts as text. Claude, MCPJam and VS Code render the same MCP Apps resource.
 
@@ -210,7 +221,8 @@ This section decides the grade, so it gets the most care.
 **Unit** (`vitest`, no network):
 - Filter and rank: each hard filter, soft tags, unknown tag stays in with "not stated", stale listings hidden and counted.
 - Receipt: every input field maps to exactly one criterion line with the right status.
-- Relaxation: picks the drop with the largest gain, absent when 3 or more match.
+- Relaxation: picks the drop with the largest gain, falls back to the best pair of drops when no single drop helps, absent when 3 or more match or when no drop of one or two filters helps.
+- Near misses: the exact San Mateo and Palo Alto queries return 1-3 near misses with the right miss text and no match counted; at most two misses each, closest first; a nearby area appears only when it really has matches; unknown keys land in the receipt.
 - Fair housing: a table of 15 person-based phrases that must be `declined`, and 15 checkable phrases that must not be.
 - Monthly cost: known loan examples match a reference calculator to the cent.
 - The 28-query bank from Branch `04`, written as input objects (the model's job is simulated), asserting the receipt and the result count.
@@ -226,6 +238,7 @@ This section decides the grade, so it gets the most care.
 - Assert: six cards, chip row, one amber watch-out, "Demo data" label, no console errors.
 - Click View and assert a `tools/call get_home` message leaves the iframe. Click Compare twice and assert a `ui/message` leaves it. Request fullscreen and assert the pin map shows six pins.
 - Screenshots at 390 px and 900 px wide, saved to `docs/screens/` for the README.
+- Near misses: the San Mateo search shows "Close, but not a match" in place of the empty state, with each miss as a chip on a dashed card. The two-filter drop and the nearby-area buttons send the exact `tools/call search_homes` arguments, or the exact `ui/message` when the host can't call tools. Readable at 400 px (`docs/screens/near-misses-400.png`).
 
 **MCP Inspector** (local, this is the hands-on check tonight): connect to `/mcp`, list tools, run the 28-query bank inputs by hand for a sample of 6, and read the raw `structuredContent` and `_meta`.
 

@@ -10,8 +10,15 @@ export type PlaceMatch =
       test: (l: Listing) => boolean;
       status: "applied" | "approximated";
       note?: string;
+      /** Where the place sits, for "nearby area" suggestions. Absent for a whole metro. */
+      center?: { lat: number; lng: number };
     }
   | { ok: false; message: string };
+
+/** The mean center of some neighborhoods. */
+function centerOf(hoods: { lat: number; lng: number }[]): { lat: number; lng: number } {
+  return { lat: hoods.reduce((s, h) => s + h.lat, 0) / hoods.length, lng: hoods.reduce((s, h) => s + h.lng, 0) / hoods.length };
+}
 
 const COVERED = Object.values(METROS).map((m) => m.label);
 
@@ -28,6 +35,7 @@ function nearMatch(anchor: (typeof ANCHORS)[number]): PlaceMatch {
     test: (l) => haversineKm(l.lat, l.lng, anchor.lat, anchor.lng) <= NEAR_RADIUS_KM,
     status: "approximated",
     note: `Within ${NEAR_RADIUS_KM} km (2.5 mi) of ${anchor.name}, straight line.`,
+    center: { lat: anchor.lat, lng: anchor.lng },
   };
 }
 
@@ -37,7 +45,7 @@ export function resolvePlace(raw: string): PlaceMatch {
   const zip = q.match(/\b\d{5}\b/)?.[0];
   if (zip) {
     const hoods = NEIGHBORHOODS.filter((h) => h.zip === zip);
-    if (hoods.length) return { ok: true, label: `ZIP ${zip}`, test: (l) => l.zip === zip, status: "applied" };
+    if (hoods.length) return { ok: true, label: `ZIP ${zip}`, test: (l) => l.zip === zip, status: "applied", center: centerOf(hoods) };
   }
 
   const anchor = findAnchor(q);
@@ -53,13 +61,14 @@ export function resolvePlace(raw: string): PlaceMatch {
     const sameCity = NEIGHBORHOODS.filter((h) => h.city === hood.city).length;
     // A city that is one neighborhood in the gazetteer (Palo Alto) matches by city.
     if (normalizePlace(hood.city) === normalizePlace(hood.name) && sameCity === 1) {
-      return { ok: true, label: `${hood.city}, ${hood.state}`, test: (l) => l.city === hood.city, status: "applied" };
+      return { ok: true, label: `${hood.city}, ${hood.state}`, test: (l) => l.city === hood.city, status: "applied", center: centerOf([hood]) };
     }
     return {
       ok: true,
       label: `${hood.name}, ${hood.city}`,
       test: (l) => l.neighborhood === hood.name,
       status: "applied",
+      center: centerOf([hood]),
     };
   }
 
@@ -72,7 +81,7 @@ export function resolvePlace(raw: string): PlaceMatch {
     if (city === "Austin") {
       return { ok: true, label: METROS.austin.label, test: (l) => l.metro === metro, status: "applied" };
     }
-    return { ok: true, label: city, test: (l) => l.city === city, status: "applied" };
+    return { ok: true, label: city, test: (l) => l.city === city, status: "applied", center: centerOf(NEIGHBORHOODS.filter((h) => h.city === city)) };
   }
 
   for (const m of Object.values(METROS)) {

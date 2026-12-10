@@ -9,12 +9,14 @@
     --bg: #ffffff; --fg: #111418; --muted: #5b6470; --line: #e3e6ea; --card: #fafbfc;
     --ok: #1a7f37; --ok-bg: #e6f4ea; --approx: #8a5a00; --approx-bg: #fff4d6;
     --grey: #59636e; --grey-bg: #eef0f2; --accent: #0b5cad; --accent-bg: #e8f1fb;
+    --miss: #a4261c; --miss-bg: #fdecea;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   [data-theme="dark"] {
     --bg: #17191c; --fg: #eef0f2; --muted: #a2aab3; --line: #2e3237; --card: #1e2125;
     --ok: #6fd38a; --ok-bg: #173322; --approx: #f2c45a; --approx-bg: #3a2f12;
     --grey: #b0b8c1; --grey-bg: #2a2e33; --accent: #7db7f5; --accent-bg: #1a2b40;
+    --miss: #ff9a8f; --miss-bg: #3a1d1b;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.4; }
@@ -58,6 +60,13 @@
   button.mtap { min-height: 0; padding: 0; border: 0; border-radius: 10px; background: none; display: inline-flex; align-items: center; }
   button.mtap:hover .mchip { box-shadow: inset 0 0 0 1px currentColor; }
   button.mtap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Near misses: not matches, so a dashed, flat card and red "miss" chips that wrap. */
+  .nearmiss { margin-top: 14px; }
+  .nearmiss h2 { font-size: 14px; margin: 0 0 2px; }
+  .nearmiss .cards { margin-top: 8px; }
+  .card.near { border-style: dashed; background: var(--bg); }
+  .card.near .price { color: var(--muted); }
+  .mchip.miss { background: var(--miss-bg); color: var(--miss); white-space: normal; overflow-wrap: anywhere; }
   .next { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   .next button { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
   .leader { stroke: var(--accent); fill: var(--accent); stroke-width: 1; opacity: .6; }
