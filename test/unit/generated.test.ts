@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { embeddedSource } from "../../scripts/embed-widget.js";
+import { buildWidgetHtml, embeddedSource } from "../../scripts/build-widget.js";
 import { generate } from "../../scripts/generate-demo-data.js";
 import demo from "../../data/demo-listings.json" with { type: "json" };
 
@@ -15,9 +15,8 @@ describe("committed generated files", () => {
     for (const l of demo.listings) expect(l.source.kind).toBe("demo");
   });
 
-  it("src/widget/html.ts matches src/widget/app.html (run npm run widget:embed)", () => {
-    const html = readFileSync(new URL("../../src/widget/app.html", import.meta.url), "utf8");
+  it("src/widget/html.ts matches app.html and main.ts (run npm run widget:build)", async () => {
     const embedded = readFileSync(new URL("../../src/widget/html.ts", import.meta.url), "utf8");
-    expect(embedded).toBe(embeddedSource(html));
+    expect(embedded).toBe(embeddedSource(await buildWidgetHtml()));
   });
 });

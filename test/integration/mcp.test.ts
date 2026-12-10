@@ -48,30 +48,40 @@ describe("tools/list", () => {
     }
   });
 
-  it("links the widget tools to the widget template", async () => {
+  it("links the widget tools to the widget with _meta.ui.resourceUri", async () => {
     const { tools } = await client.listTools();
-    const meta = Object.fromEntries(tools.map((t) => [t.name, t._meta?.["openai/outputTemplate"]]));
+    const meta = Object.fromEntries(tools.map((t) => [t.name, (t._meta?.ui as { resourceUri?: string } | undefined)?.resourceUri]));
     expect(meta).toEqual({
       search_homes: "ui://homefit/app.html",
       get_home: "ui://homefit/app.html",
       compare_homes: "ui://homefit/app.html",
       estimate_monthly_cost: undefined,
     });
+    // No legacy Apps SDK template key.
+    for (const t of tools) expect(t._meta?.["openai/outputTemplate"], t.name).toBeUndefined();
   });
 });
 
 describe("resources", () => {
-  it("serves the widget as text/html+skybridge with no external URLs", async () => {
+  it("serves the widget as an MCP Apps resource that loads nothing external", async () => {
     const { resources } = await client.listResources();
-    expect(resources.map((r) => r.uri)).toEqual(["ui://homefit/app.html"]);
+    expect(resources.map((r) => [r.uri, r.mimeType])).toEqual([["ui://homefit/app.html", "text/html;profile=mcp-app"]]);
     const { contents } = await client.readResource({ uri: "ui://homefit/app.html" });
     expect(contents).toHaveLength(1);
-    const c = contents[0]! as { mimeType: string; text: string; _meta?: Record<string, unknown> };
-    expect(c.mimeType).toBe("text/html+skybridge");
+    const c = contents[0]! as { mimeType: string; text: string; _meta?: { ui?: Record<string, unknown> } };
+    expect(c.mimeType).toBe("text/html;profile=mcp-app");
     expect(c.text).toMatch(/^<!doctype html>/i);
-    expect(c.text).toContain("window.openai");
-    expect(c.text).not.toMatch(/https?:\/\//);
-    expect(c._meta?.["openai/widgetCSP"]).toEqual({ connect_domains: [], resource_domains: [] });
+    expect(c.text).toContain("ui/initialize");
+    // The bundle carries URL strings from library code (schema ids), but the
+    // page itself loads nothing from another origin.
+    expect(c.text).not.toMatch(/\b(src|href)\s*=\s*["']?(https?:)?\/\//i);
+    expect(c.text).not.toMatch(/url\(\s*["']?(https?:)?\/\//i);
+    expect(c.text).not.toMatch(/@import/i);
+    expect(c._meta?.ui).toEqual({
+      csp: { connectDomains: [], resourceDomains: [] },
+      prefersBorder: true,
+      preferredDisplayMode: "inline",
+    });
   });
 });
 

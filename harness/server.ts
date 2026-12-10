@@ -1,8 +1,13 @@
 /**
- * A small local host for the widget. It plays ChatGPT's part: it injects a
- * mock `window.openai` with a real search result as `toolOutput`, and routes
- * `callTool` to the real MCP server through POST /call. Every host call the
- * widget makes is recorded in `window.__hostCalls`.
+ * A small local host for the widget.
+ *
+ *   /         an MCP Apps host page: the widget in a sandboxed iframe, driven
+ *             by the official AppBridge (harness/host.ts) over postMessage.
+ *   /legacy   the widget alone with a mock window.openai, to exercise the
+ *             legacy fallback.
+ *
+ * Both start from a real search_homes result and route tool calls to the real
+ * MCP server through POST /call.
  *
  *   npm run harness      # then open the printed URL
  */
@@ -11,6 +16,8 @@ import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { build } from "esbuild";
 import { startServer } from "../src/server/dev.js";
 
 export const DEMO_QUERY = {
@@ -24,37 +31,67 @@ export const DEMO_QUERY = {
   other_requests: ["safe neighborhood", "lots of natural light"],
 };
 
-function mockOpenAi(toolInput: unknown, toolOutput: unknown, theme: string): string {
-  return `<script>
+const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+
+function hostPage(config: unknown): string {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>HomeFit harness (MCP Apps host)</title>
+<style>
+  body { margin: 0; font: 13px system-ui, sans-serif; background: #f3f4f6; }
+  header { padding: 8px 12px; color: #555; }
+  iframe { display: block; width: 100%; border: 0; background: #fff; height: 600px; }
+  body.fullscreen header { display: none; }
+  body.fullscreen iframe { position: fixed; inset: 0; height: 100vh; }
+</style></head>
+<body>
+<header>HomeFit harness: MCP Apps host (AppBridge), demo data</header>
+<iframe id="widget" title="HomeFit widget" sandbox="allow-scripts"></iframe>
+<script>window.__HARNESS__ = ${json(config)};</script>
+<script type="module" src="/host.js"></script>
+</body></html>`;
+}
+
+function legacyPage(widgetHtml: string, toolInput: unknown, toolOutput: unknown): string {
+  const mock = `<script>
 window.__hostCalls = [];
 (function () {
-  var globals = { toolInput: ${JSON.stringify(toolInput)}, toolOutput: ${JSON.stringify(toolOutput)}, toolResponseMetadata: null,
-    widgetState: null, displayMode: "inline", maxHeight: 640, theme: ${JSON.stringify(theme)}, locale: "en-US" };
   function setGlobals(patch) {
     Object.assign(window.openai, patch);
     window.dispatchEvent(new CustomEvent("openai:set_globals", { detail: { globals: patch } }));
   }
-  window.openai = Object.assign({}, globals, {
+  window.openai = {
+    toolInput: ${json(toolInput)}, toolOutput: ${json(toolOutput)}, displayMode: "inline", theme: "light",
     callTool: function (name, args) {
       window.__hostCalls.push({ type: "callTool", name: name, args: args });
       return fetch("/call", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: name, arguments: args }) })
         .then(function (r) { return r.json(); });
     },
-    sendFollowUpMessage: function (m) { window.__hostCalls.push({ type: "followUp", prompt: m.prompt }); return Promise.resolve(); },
+    sendFollowUpMessage: function (m) { window.__hostCalls.push({ type: "message", text: m.prompt }); return Promise.resolve(); },
     requestDisplayMode: function (m) { window.__hostCalls.push({ type: "displayMode", mode: m.mode }); setGlobals({ displayMode: m.mode }); return Promise.resolve({ mode: m.mode }); },
-    setWidgetState: function (s) { window.__hostCalls.push({ type: "widgetState", state: s }); window.openai.widgetState = s; return Promise.resolve(); },
-    openExternal: function (o) { window.__hostCalls.push({ type: "openExternal", href: o.href }); },
-    notifyIntrinsicHeight: function () {}
-  });
-  window.__setGlobals = setGlobals;
+    setWidgetState: function (s) { window.__hostCalls.push({ type: "widgetState", state: s }); return Promise.resolve(); }
+  };
 })();
 </script>`;
+  return widgetHtml.replace("<head>", `<head>\n${mock}`);
+}
+
+async function bundleHost(): Promise<string> {
+  const r = await build({
+    entryPoints: [fileURLToPath(new URL("./host.ts", import.meta.url))],
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "browser",
+    target: "es2022",
+    logLevel: "silent",
+  });
+  return r.outputFiles[0]!.text;
 }
 
 export interface Harness {
   url: string;
   widgetHtml: string;
-  toolOutput: Record<string, unknown>;
+  toolResult: CallToolResult;
   client: Client;
   close: () => Promise<void>;
 }
@@ -67,9 +104,14 @@ export async function startHarness(opts: { port?: number; query?: Record<string,
   const { contents } = await client.readResource({ uri: "ui://homefit/app.html" });
   const widgetHtml = (contents[0] as { text: string }).text;
   const query = opts.query ?? DEMO_QUERY;
-  const result = await client.callTool({ name: "search_homes", arguments: query });
-  const toolOutput = result.structuredContent as Record<string, unknown>;
-  const page = widgetHtml.replace("<head>", `<head>\n${mockOpenAi(query, toolOutput, opts.theme ?? "light")}`);
+  const toolResult = (await client.callTool({ name: "search_homes", arguments: query })) as CallToolResult;
+  const hostJs = await bundleHost();
+  const pages: Record<string, [string, string]> = {
+    "/": ["text/html; charset=utf-8", hostPage({ toolInput: query, toolResult, theme: opts.theme ?? "light" })],
+    "/host.js": ["text/javascript; charset=utf-8", hostJs],
+    "/widget": ["text/html; charset=utf-8", widgetHtml],
+    "/legacy": ["text/html; charset=utf-8", legacyPage(widgetHtml, query, toolResult.structuredContent)],
+  };
 
   const http: Server = createServer(async (req, res) => {
     if (req.method === "POST" && req.url === "/call") {
@@ -80,7 +122,12 @@ export async function startHarness(opts: { port?: number; query?: Record<string,
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(r));
       return;
     }
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page);
+    const page = pages[new URL(req.url ?? "/", "http://localhost").pathname];
+    if (!page) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { "content-type": page[0] }).end(page[1]);
   });
   await new Promise<void>((resolve) => http.listen(opts.port ?? 0, "127.0.0.1", resolve));
   const { port } = http.address() as AddressInfo;
@@ -88,7 +135,7 @@ export async function startHarness(opts: { port?: number; query?: Record<string,
   return {
     url: `http://127.0.0.1:${port}/`,
     widgetHtml,
-    toolOutput,
+    toolResult,
     client,
     close: async () => {
       await client.close();
@@ -100,5 +147,5 @@ export async function startHarness(opts: { port?: number; query?: Record<string,
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const h = await startHarness({ port: Number(process.env.PORT ?? 4000) });
-  console.log(`Widget harness (demo data): ${h.url}`);
+  console.log(`Widget harness (demo data): ${h.url}  (legacy window.openai fallback: ${h.url}legacy)`);
 }

@@ -1,3 +1,4 @@
+import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import * as z from "zod";
@@ -16,16 +17,32 @@ import { searchHomes, searchSummary } from "../core/search.js";
 import { WIDGET_HTML } from "../widget/html.js";
 
 export const WIDGET_URI = "ui://homefit/app.html";
-export const WIDGET_MIME = "text/html+skybridge";
+/** MCP Apps resource type: text/html;profile=mcp-app. */
+export const WIDGET_MIME = RESOURCE_MIME_TYPE;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true } as const;
 
+/**
+ * MCP Apps tool metadata. `_meta.ui.resourceUri` links the tool to the widget;
+ * registerAppTool also writes the deprecated flat "ui/resourceUri" key for
+ * older hosts. The openai/toolInvocation strings are ChatGPT status text only.
+ */
 const widgetMeta = (invoking: string, invoked: string) => ({
-  "openai/outputTemplate": WIDGET_URI,
+  ui: { resourceUri: WIDGET_URI },
   "openai/toolInvocation/invoking": invoking,
   "openai/toolInvocation/invoked": invoked,
-  "openai/widgetAccessible": true,
 });
+
+/**
+ * Resource metadata. No external domains: the map is a tile-free SVG.
+ * preferredDisplayMode asks hosts to open results inline; it is not in the
+ * ext-apps 1.7.5 spec types, so hosts that don't know it ignore it.
+ */
+export const WIDGET_RESOURCE_UI_META = {
+  csp: { connectDomains: [], resourceDomains: [] },
+  prefersBorder: true,
+  preferredDisplayMode: "inline",
+};
 
 const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -36,13 +53,14 @@ function errorResult(message: string): CallToolResult {
 export function createServer(source: ListingSource = defaultSource): McpServer {
   const server = new McpServer({ name: "homefit", version: "1.0.0" });
 
-  server.registerResource(
+  registerAppResource(
+    server,
     "homefit-widget",
     WIDGET_URI,
     {
       title: "HomeFit results",
       description: "Home search results, home detail and side-by-side compare.",
-      mimeType: WIDGET_MIME,
+      _meta: { ui: WIDGET_RESOURCE_UI_META },
     },
     async () => ({
       contents: [
@@ -50,18 +68,14 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
           uri: WIDGET_URI,
           mimeType: WIDGET_MIME,
           text: WIDGET_HTML,
-          _meta: {
-            "openai/widgetDescription":
-              "Shows the homes that match, a receipt of which criteria were applied, and detail or compare views. The widget already shows every card, so do not repeat the list in text.",
-            "openai/widgetPrefersBorder": true,
-            "openai/widgetCSP": { connect_domains: [], resource_domains: [] },
-          },
+          _meta: { ui: WIDGET_RESOURCE_UI_META },
         },
       ],
     }),
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "search_homes",
     {
       title: "Search homes",
@@ -86,7 +100,8 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_home",
     {
       title: "Get home details",
@@ -114,7 +129,8 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "compare_homes",
     {
       title: "Compare homes",
