@@ -303,7 +303,7 @@ describe("query bank", () => {
   it("#25 compare the two from earlier: lower total monthly cost with 10% down", () => {
     const o = run({ mode: "buy", place: "Austin, TX", beds_min: 3 });
     const [a, b] = o.homes;
-    const cmp = compareHomes([a!.id, b!.id], undefined, defaultSource);
+    const cmp = compareHomes([a!.id, b!.id], {}, defaultSource);
     expect(cmp.ok).toBe(true);
     if (!cmp.ok) return;
     expect(cmp.output.rows.map((r) => r.label)).toContain("Monthly cost (est.)");

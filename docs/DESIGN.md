@@ -154,8 +154,17 @@ _meta { ui: { resourceUri: "ui://homefit/app.html" }, "ui/*": heavy fields for t
 ### `get_home` `{ id }`
 Full record, itemized monthly cost, every check with source and as-of date, link to the source. Renders the detail view. The widget calls it when a card is clicked, so it is visible to both model and app.
 
-### `compare_homes` `{ ids: string[2..4] }`
-Side-by-side rows (price, monthly cost, beds, flood, commute, days on market) and a "what you give up" line per home, computed as the criteria where that home loses to the best in the set. Renders the compare view.
+### `compare_homes` `{ ids: string[2..4], commute_to?, criteria? }`
+Helps the user choose between the homes. `criteria` is the `echo` from the search the homes came from; the widget's "Compare top N" and "Compare selected" pass it.
+
+Per home:
+- **Verdict.** One line, such as "Best for lowest monthly cost: $1,600/mo", "Best for the shortest commute to Downtown Austin: ~7 min drive" or "Best for space: 3 bd, 1,770 sq ft". A verdict names a point where the home is strictly ahead of every other home in the set, and shows the number. A tie or a missing value (such as unstated square footage) names no one. Points the search asked about come first (commute limits, then price or monthly cap, then beds or size, then must-haves, pets and nice-to-haves, then flood), then a fixed default order. Each home takes the first point it leads on. Each point has one leader, so no two homes share a verdict. A home that leads on nothing gets "No clear edge here: 2 bd, $2,375/mo" instead of a made-up "best". If the search named pets, no verdict mentions another kind of pet. Code: `src/core/verdict.ts`.
+- **Monthly cost.** The same estimate as `estimate_monthly_cost` at 20% down (rent as listed for rentals), with its parts.
+- **Commute.** Estimated drive minutes to `commute_to` and to each commute limit in `criteria`, deduped by place.
+- **Why-matched chips** (with `criteria` only). The same chips as the home's result card, built by the same code. If the home fails a criterion, its chip is left out and the criterion is listed under `misses`, so no chip claims a match the data doesn't show.
+- **What you give up.** The rows where this home loses to the best in the set.
+
+Below the homes, side-by-side rows (price, monthly cost, beds, baths, sq ft, flood, a drive row per place, days on market) with the best value marked. The text output gives one line per home (verdict, monthly cost, drive times, chips, misses, gives up) and then the rows, so hosts without the widget get the same decision. Renders the compare view.
 
 ### `estimate_monthly_cost` `{ price, down_pct?, rate_pct?, state?, hoa_monthly? }`
 Returns principal and interest, tax, insurance, PMI when down is under 20%, HOA, and the assumptions used, each labelled as an estimate. Text only, no widget. The same function fills `monthly` on every buy card.
@@ -169,15 +178,16 @@ This section decides the grade, so it gets the most care.
 2. `search_homes` returns. The widget opens inline with a receipt row of chips on top, then six cards.
 3. The model's reply is two sentences. It names what was applied, what it could not check and the one relaxation. It does not repeat the cards.
 4. The user refines ("cheaper", "closer to the park", "no HOA"). The model re-calls with the full echoed criteria changed.
-5. The user shortlists ("compare 2 and 4"). The compare view replaces the list.
+5. The user shortlists ("compare 2 and 4", or "Compare top 3" in the widget). The compare view replaces the list, with a verdict per home and next steps.
 
 **Widget (one HTML bundle, three views)**
 - **Receipt chips.** Green for applied, amber for approximated, grey for unverified or unsupported, struck-through for declined. Tapping a chip shows the note.
 - **Card.** Price, beds and baths, one `why_match` line, one `watch_out` line in amber, days on market, source and checked date. Placeholder tile with property type, no fake photo. A "Compare" toggle and a "View" button.
 - **Detail view** replaces the list in place, with a back button. It calls `get_home` and posts `ui/update-model-context` so the model knows which home is open.
-- **Compare view.** A table with a "what you give up" row.
+- **Compare view.** One column per home, numbered #1 to #4: address, verdict, monthly cost, drive times, the card's why-matched chips (not tappable here), misses, what it gives up and the demo label. Columns sit side by side on wide screens and stack under about 480 px; text wraps and nothing is clipped. The side-by-side rows follow as a table headed #1, #2, … that scrolls sideways inside its own box when narrow. "Compare top N" and "Compare selected" call `compare_homes` over `tools/call` with the search's `echo` as `criteria`, and post `ui/update-model-context` naming the homes. A host that can't call tools gets the request as a chat message instead.
+- **Compare follow-ups** use `ui/message`, styled like the results row: "Tour-ready checklist for #1" sends "Make a tour-ready checklist for <address> (<id>): what to check in person and what to ask before applying." (before making an offer, for a sale), plus any criteria the listing doesn't confirm. "Show more like #2" sends "Show more homes like <address> (<id>): <beds> <type> in <neighborhood>, <city>, <monthly>/mo, with <up to two confirmed features>."
 - **Fullscreen.** `ui/request-display-mode` expands to list plus SVG pin map. Pin and card highlight each other. Prices sit on the pins.
-- **Follow-up buttons** use `ui/message`: "Show cheaper", "Compare selected", "Why was this left out?". Each sends a plain sentence as if the user typed it.
+- **Follow-up buttons** use `ui/message`: "Show cheaper", "Why was this left out?". Each sends a plain sentence as if the user typed it. "Compare top N" and "Compare selected" open the compare view directly (see above).
 - **Mobile-first.** 71% of Apartments.com renters search on phones (Slides 5). Cards are one column under 480 px and touch targets are 44 px.
 - **No-widget hosts** get the same facts as text. Claude, MCPJam and VS Code render the same MCP Apps resource.
 

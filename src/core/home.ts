@@ -1,14 +1,12 @@
-import { findAnchor } from "../data/places.js";
+import { findAnchor, type Anchor } from "../data/places.js";
 import { defaultSource, type ListingSource } from "../data/source.js";
-import { TAGS, TAG_LABELS, type Listing, type Tag } from "../types.js";
+import { BUY_ONLY, RENT_ONLY, TAGS, TAG_LABELS, type Listing } from "../types.js";
 import { estimateMonthly } from "./monthly.js";
-import type { CompareOutput, DetailOutput, HomeCard } from "./schemas.js";
-import { DEMO_LABEL, commuteMinutes, floodLabel, monthlyFor } from "./search.js";
+import type { CompareOutput, DetailOutput, HomeCard, SearchInput } from "./schemas.js";
+import { DEMO_LABEL, commuteMinutes, floodLabel, matchAgainst, monthlyFor, tagState } from "./search.js";
+import { verdicts } from "./verdict.js";
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
-
-const RENT_ONLY: Tag[] = ["dog_ok", "cat_ok"];
-const BUY_ONLY: Tag[] = ["no_hoa", "new_roof"];
 
 function dataInfo(source: ListingSource) {
   return { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : "Listing data" };
@@ -88,13 +86,25 @@ export function getHome(id: string, source: ListingSource = defaultSource): Tool
   };
 }
 
-export function compareHomes(ids: string[], commuteTo: string | undefined, source: ListingSource = defaultSource): ToolResult<CompareOutput> {
+export interface CompareOptions {
+  /** A place to compare drive times to. */
+  commuteTo?: string;
+  /** The search the homes came from: adds why-matched chips, commute times and verdict priorities. */
+  criteria?: SearchInput;
+}
+
+export function compareHomes(ids: string[], opts: CompareOptions = {}, source: ListingSource = defaultSource): ToolResult<CompareOutput> {
+  const { commuteTo, criteria } = opts;
   const unique = [...new Set(ids)];
   if (unique.length < 2 || unique.length > 4) return { ok: false, message: "Compare takes 2 to 4 different home ids." };
   const missing = unique.filter((id) => !source.byId(id));
   if (missing.length) return { ok: false, message: `Unknown home id(s): ${missing.join(", ")}. Use ids from search_homes results.` };
   const homes = unique.map((id) => source.byId(id)!);
   const anchor = commuteTo ? findAnchor(commuteTo) : undefined;
+  const anchors: Anchor[] = [];
+  for (const a of [anchor, ...(criteria?.commute ?? []).map((c) => findAnchor(c.to))]) {
+    if (a && !anchors.some((x) => x.name === a.name)) anchors.push(a);
+  }
 
   const rows: CompareOutput["rows"] = [];
   const giveUp: string[][] = homes.map(() => []);
@@ -136,30 +146,46 @@ export function compareHomes(ids: string[], commuteTo: string | undefined, sourc
   rows.push({ label: "Flood (demo table)", values: homes.map((l) => floodLabel(l) ?? "Not checked"), best: floodBest });
   if (floodBest.length) flood.forEach((f, i) => f && giveUp[i]!.push("High-risk flood zone"));
 
-  if (anchor) {
+  for (const a of anchors) {
     numericRow(
-      `Drive to ${anchor.name} (est.)`,
-      homes.map((l) => commuteMinutes(l, anchor)),
+      `Drive to ${a.name} (est.)`,
+      homes.map((l) => commuteMinutes(l, a)),
       (n) => `${n} min`,
       "low",
-      (d) => `${d} min longer drive to ${anchor.name}`,
+      (d) => `${d} min longer drive to ${a.name}`,
     );
   }
   rows.push({ label: "Days on market", values: homes.map((l) => String(l.daysOnMarket)), best: [] });
+  const verdict = verdicts(homes, anchors, criteria);
 
   return {
     ok: true,
     output: {
       view: "compare",
-      homes: homes.map((l, i) => ({
-        id: l.id,
-        address: l.address,
-        neighborhood: l.neighborhood,
-        mode: l.mode,
-        give_up: giveUp[i]!.length ? giveUp[i]! : ["Nothing on these rows: best or tied on each"],
-      })),
+      homes: homes.map((l, i) => {
+        const skip = l.mode === "rent" ? BUY_ONLY : RENT_ONLY;
+        return {
+          id: l.id,
+          address: l.address,
+          neighborhood: l.neighborhood,
+          city: l.city,
+          mode: l.mode,
+          propertyType: l.propertyType,
+          price: l.price,
+          beds: l.beds,
+          baths: l.baths,
+          sqft: l.sqft,
+          monthly: monthlyFor(l),
+          commute: anchors.map((a) => ({ to: a.name, minutes: commuteMinutes(l, a) })),
+          features: TAGS.filter((t) => !skip.includes(t) && tagState(l, t) === "yes").map((t) => TAG_LABELS[t]),
+          ...(criteria ? matchAgainst(l, criteria) : { matched: [], misses: [] }),
+          verdict: verdict[i]!,
+          give_up: giveUp[i]!.length ? giveUp[i]! : ["Nothing on these rows: best or tied on each"],
+        };
+      }),
       rows,
       commute_to: anchor?.name,
+      with_criteria: !!criteria,
       data: dataInfo(source),
     },
   };

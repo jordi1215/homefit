@@ -138,6 +138,22 @@ export const detailOutputShape = {
 export const detailOutputSchema = z.object(detailOutputShape);
 export type DetailOutput = z.infer<typeof detailOutputSchema>;
 
+export const verdictSchema = z.object({
+  label: z.string().describe('One line, e.g. "Best for lowest monthly cost: $2,450/mo". No two homes in a comparison share one.'),
+  basis: z
+    .string()
+    .describe('What the verdict rests on: "monthly", "commute:<place>", "space", "beds", "sqft", "baths", "tag:<tag>", "flood", "fresh", or "none" when the home leads on nothing.'),
+});
+export type Verdict = z.infer<typeof verdictSchema>;
+
+export const compareInputShape = {
+  ids: z.array(z.string()).min(2).max(4).describe("2 to 4 home ids from search_homes."),
+  commute_to: z.string().optional().describe("Optional place to compare drive times to, e.g. Stanford."),
+  criteria: searchInputSchema
+    .optional()
+    .describe("Optional: the search criteria, i.e. `echo` from the search_homes result the homes came from. Adds why-matched chips per home and drive times for its commute limits."),
+};
+
 export const compareOutputShape = {
   view: z.literal("compare"),
   homes: z.array(
@@ -145,12 +161,25 @@ export const compareOutputShape = {
       id: z.string(),
       address: z.string(),
       neighborhood: z.string(),
+      city: z.string(),
       mode: z.enum(["rent", "buy"]),
+      propertyType: propertyTypeSchema,
+      price: z.number(),
+      beds: z.number(),
+      baths: z.number(),
+      sqft: z.number().optional(),
+      monthly: monthlySchema.describe("Estimated monthly cost: the rent, or principal and interest, tax, insurance and HOA at 20% down."),
+      commute: z.array(z.object({ to: z.string(), minutes: z.number() })).describe("Estimated drive minutes to commute_to and each commute criterion."),
+      features: z.array(z.string()).describe("Features the listing confirms, e.g. Garage."),
+      matched: z.array(matchChipSchema).max(4).describe("The same why-matched chips as the result card. Empty without criteria."),
+      misses: z.array(z.string()).describe("Criteria this home fails. Empty without criteria."),
+      verdict: verdictSchema,
       give_up: z.array(z.string()),
     }),
   ),
   rows: z.array(z.object({ label: z.string(), values: z.array(z.string()), best: z.array(z.number()) })),
   commute_to: z.string().optional(),
+  with_criteria: z.boolean().describe("True when the homes were checked against search criteria."),
   data: dataInfoSchema,
 };
 export const compareOutputSchema = z.object(compareOutputShape);
