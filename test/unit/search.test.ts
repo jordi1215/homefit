@@ -80,8 +80,15 @@ describe("hard filters", () => {
         ["lacks", [{ field: "must_have:garage", label: "Listing says no garage" }]],
         ["unknown", [{ field: "must_have:garage", label: "Garage: not stated in the listing" }]],
       ]);
-      // Dropping the garage adds both; dropping strict adds only the unstated one. Both are real drops.
-      expect(o.relaxation).toMatchObject({ field: "must_have:garage", adds: 2 });
+      // Dropping the garage would add both; dropping strict adds only the unstated one. Strict goes
+      // first anyway: it keeps the garage and only lets in homes that don't say.
+      expect(o.relaxation).toEqual({
+        drop: "Confirmed only",
+        field: "must_have_strict",
+        also: undefined,
+        adds: 1,
+        args: { mode: "rent", place: "Zilker", must_have: ["garage"] },
+      });
       const silent = run({ must_have: ["garage"], must_have_strict: true }, [listing("has", { has: ["garage"] }), listing("unknown")]);
       expect(silent.relaxation).toEqual({
         drop: "Confirmed only",
@@ -90,6 +97,28 @@ describe("hard filters", () => {
         adds: 1,
         args: { mode: "rent", place: "Zilker", must_have: ["garage"] },
       });
+    });
+
+    it("offers dropping strict before a tag even when dropping the tag adds more, on the demo data", () => {
+      const r = searchHomes({ mode: "rent", place: "Austin, TX", max_price: 1700, beds_min: 1, must_have: ["fenced_yard"], must_have_strict: true });
+      if (!r.ok) throw new Error(r.message);
+      const o = r.output;
+      expect(o.total_matches).toBeLessThan(3);
+      const { must_have_strict: _, ...loose } = o.echo;
+      const dropTag = searchHomes({ ...loose, must_have: [] });
+      const dropStrict = searchHomes(loose);
+      if (!dropTag.ok || !dropStrict.ok) throw new Error("search failed");
+      expect(dropTag.output.total_matches).toBeGreaterThan(dropStrict.output.total_matches);
+      expect(o.relaxation).toMatchObject({ field: "must_have_strict", also: undefined, args: loose });
+      expect(o.relaxation!.adds).toBe(dropStrict.output.total_matches - o.total_matches);
+    });
+
+    it("finds at least 3 Austin rentals at $2,500 or less, 2+ bd, that confirm a fenced yard", () => {
+      const r = searchHomes({ mode: "rent", place: "Austin, TX", max_price: 2500, beds_min: 2, must_have: ["fenced_yard"], must_have_strict: true });
+      if (!r.ok) throw new Error(r.message);
+      expect(r.output.total_matches).toBeGreaterThanOrEqual(3);
+      expect(r.output.homes.length).toBeGreaterThanOrEqual(3);
+      for (const h of r.output.homes) expect(h.matched.find((c) => c.field === "must_have:fenced_yard")?.status).not.toBe("not_stated");
     });
 
     it("marks strict as changing nothing when there is no tag to confirm", () => {

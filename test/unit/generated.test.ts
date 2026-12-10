@@ -11,7 +11,7 @@ describe("committed generated files", () => {
 
   it("labels every listing as demo data", () => {
     expect(demo.notice).toMatch(/^DEMO DATA/);
-    expect(demo.listings).toHaveLength(120);
+    expect(demo.listings).toHaveLength(123);
     for (const l of demo.listings) expect(l.source.kind).toBe("demo");
   });
 

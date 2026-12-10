@@ -9057,6 +9057,246 @@
         "kind": "demo",
         "asOf": "2026-12-09"
       }
+    },
+    {
+      "id": "atx-rent-037",
+      "mode": "rent",
+      "address": "3278 Pfennig Ln",
+      "neighborhood": "Pflugerville",
+      "city": "Pflugerville",
+      "state": "TX",
+      "zip": "78660",
+      "metro": "austin",
+      "lat": 30.44266,
+      "lng": -97.61483,
+      "price": 1775,
+      "beds": 2,
+      "baths": 1.5,
+      "sqft": 1060,
+      "yearBuilt": 2021,
+      "propertyType": "house",
+      "daysOnMarket": 35,
+      "lastSeenDate": "2026-12-08",
+      "tags": {
+        "fenced_yard": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "adu": {
+          "status": "ok",
+          "value": false,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "in_unit_laundry": {
+          "status": "ok",
+          "value": false,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "single_story": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "pool": {
+          "status": "ok",
+          "value": false,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "dog_ok": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "cat_ok": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        }
+      },
+      "flood": {
+        "status": "ok",
+        "value": {
+          "zone": "X",
+          "high_risk": false
+        },
+        "source": "Demo flood table (not a FEMA check)",
+        "asOf": "2026-12-09"
+      },
+      "source": {
+        "name": "HomeFit demo dataset",
+        "kind": "demo",
+        "asOf": "2026-12-09"
+      }
+    },
+    {
+      "id": "atx-rent-038",
+      "mode": "rent",
+      "address": "4508 Gattis School Rd",
+      "neighborhood": "Round Rock",
+      "city": "Round Rock",
+      "state": "TX",
+      "zip": "78664",
+      "metro": "austin",
+      "lat": 30.50086,
+      "lng": -97.68316,
+      "price": 2300,
+      "beds": 3,
+      "baths": 2,
+      "sqft": 1680,
+      "yearBuilt": 2000,
+      "propertyType": "house",
+      "daysOnMarket": 16,
+      "lastSeenDate": "2026-12-09",
+      "tags": {
+        "adu": {
+          "status": "ok",
+          "value": false,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "in_unit_laundry": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "garage": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "single_story": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "pool": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "home_office": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "dog_ok": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "cat_ok": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "fenced_yard": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        }
+      },
+      "flood": {
+        "status": "ok",
+        "value": {
+          "zone": "X",
+          "high_risk": false
+        },
+        "source": "Demo flood table (not a FEMA check)",
+        "asOf": "2026-12-09"
+      },
+      "source": {
+        "name": "HomeFit demo dataset",
+        "kind": "demo",
+        "asOf": "2026-12-09"
+      }
+    },
+    {
+      "id": "atx-rent-039",
+      "mode": "rent",
+      "address": "204 Justin Ln",
+      "neighborhood": "Crestview",
+      "city": "Austin",
+      "state": "TX",
+      "zip": "78757",
+      "metro": "austin",
+      "lat": 30.33804,
+      "lng": -97.73598,
+      "price": 1650,
+      "beds": 2,
+      "baths": 2,
+      "sqft": 850,
+      "yearBuilt": 2009,
+      "propertyType": "townhouse",
+      "daysOnMarket": 2,
+      "lastSeenDate": "2026-12-07",
+      "tags": {
+        "fenced_yard": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "adu": {
+          "status": "ok",
+          "value": false,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "in_unit_laundry": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "pool": {
+          "status": "ok",
+          "value": false,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "home_office": {
+          "status": "ok",
+          "value": false,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        },
+        "cat_ok": {
+          "status": "ok",
+          "value": true,
+          "source": "HomeFit demo dataset",
+          "asOf": "2026-12-09"
+        }
+      },
+      "flood": {
+        "status": "ok",
+        "value": {
+          "zone": "X",
+          "high_risk": false
+        },
+        "source": "Demo flood table (not a FEMA check)",
+        "asOf": "2026-12-09"
+      },
+      "source": {
+        "name": "HomeFit demo dataset",
+        "kind": "demo",
+        "asOf": "2026-12-09"
+      }
     }
   ]
 }

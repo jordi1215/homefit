@@ -218,10 +218,8 @@ function renderResults(o: SearchOutput): string {
   if (o.relaxation) {
     const r = o.relaxation;
     h +=
-      '<div class="relax" data-testid="relaxation">Dropping “' +
-      esc(r.drop) +
-      "”" +
-      (r.also ? " and “" + esc(r.also.drop) + "”" : "") +
+      '<div class="relax" data-testid="relaxation">' +
+      (r.field === "must_have_strict" && !r.also ? "Allowing homes that don't say" : "Dropping “" + esc(r.drop) + "”" + (r.also ? " and “" + esc(r.also.drop) + "”" : "")) +
       " adds " +
       r.adds +
       " home" +
@@ -459,7 +457,14 @@ function followUps(o: SearchOutput): FollowUp[] {
     const r = o.relaxation;
     const adds = " That should add " + r.adds + " home" + (r.adds === 1 ? "" : "s") + ".";
     out.push(
-      r.also
+      r.field === "must_have_strict" && !r.also
+        ? {
+            kind: "drop",
+            label: "Allow homes that don't say",
+            message: "Search again" + where + " and also show homes whose listing doesn't say, keeping every must-have." + adds,
+            args: r.args,
+          }
+        : r.also
         ? {
             kind: "drop",
             label: "Drop " + clip(shortDrop(o, r.field, r.drop), 22) + " and " + clip(shortDrop(o, r.also.field, r.also.drop), 22),

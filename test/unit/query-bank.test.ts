@@ -63,7 +63,7 @@ const BANK: Case[] = [
     query: "2br apartment that allows a 70 lb dog, in-unit washer/dryer, under $1,800, and tell me all the fees",
     input: { mode: "rent", place: "Austin, TX", beds_min: 2, max_price: 1800, pets: ["dog"], must_have: ["in_unit_laundry"], other_requests: ["70 lb dog", "tell me all the fees"] },
     statuses: { "pets:dog": "applied", "must_have:in_unit_laundry": "applied", "other_requests:70 lb dog": "unsupported", "other_requests:tell me all the fees": "unsupported" },
-    matches: 3,
+    matches: 4,
   },
   {
     n: 5,
@@ -113,7 +113,7 @@ const BANK: Case[] = [
     from: "Chicago",
     input: { mode: "rent", place: "Austin, TX", other_requests: ["good vibe", "not too expensive"] },
     statuses: { "other_requests:good vibe": "unsupported", "other_requests:not too expensive": "unsupported" },
-    matches: 33,
+    matches: 36,
   },
   {
     n: 11,
@@ -190,7 +190,7 @@ const BANK: Case[] = [
     from: "Nashville",
     input: { mode: "rent", place: "Austin, TX", max_price: 2000, other_requests: ["young professional"] },
     statuses: { "other_requests:young professional": "declined" },
-    matches: 19,
+    matches: 21,
   },
   {
     n: 20,
