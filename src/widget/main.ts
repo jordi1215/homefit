@@ -118,25 +118,31 @@ function accept(output: unknown): void {
   render();
 }
 
-async function callTool(name: string, args: Record<string, unknown>): Promise<void> {
+/** Calls a tool and shows its result. Resolves to the result's text, or undefined with state.error set when it failed. */
+async function callTool(name: string, args: Record<string, unknown>): Promise<string | undefined> {
   if (!host.canCallTools()) {
     state.error = "This host can't open details from the widget. Ask in the chat instead.";
     render();
-    return;
+    return undefined;
   }
   state.busy = true;
   render();
   try {
     const res = await host.callTool(name, args);
     state.busy = false;
+    const text = (res.content ?? []).map((c) => (c.type === "text" ? c.text : "")).join("\n");
     if (res.isError || !res.structuredContent) {
-      state.error = (res.content?.[0] as { text?: string } | undefined)?.text ?? "No details came back.";
+      state.error = text || "No details came back.";
       render();
-    } else accept(res.structuredContent);
+      return undefined;
+    }
+    accept(res.structuredContent);
+    return text;
   } catch {
     state.busy = false;
     state.error = "That didn't load. Try again or ask in the chat.";
     render();
+    return undefined;
   }
 }
 
@@ -150,16 +156,20 @@ function compare(o: SearchOutput, homes: HomeCard[], fallback: string): void {
     host.sendMessage(fallback);
     return;
   }
-  host.setContext(
-    "The user is comparing " + homes.map((x) => x.address + " (id " + x.id + ")").join(", ") + " in the HomeFit widget.",
-    { compare: homes.map((x) => x.id) },
+  const ids = homes.map((x) => x.id);
+  const lead = "The user compared " + homes.map((x) => x.address + " (id " + x.id + ")").join(", ") + " in the HomeFit widget.";
+  void callTool("compare_homes", { ids, criteria: o.echo }).then((text) =>
+    host.setContext(
+      text === undefined ? lead + " The compare failed: " + state.error + " The widget still shows the search results." : lead + " The widget now shows:\n" + text,
+      text === undefined ? { compare: ids, failed: true } : { compare: ids },
+    ),
   );
-  void callTool("compare_homes", { ids: homes.map((x) => x.id), criteria: o.echo });
 }
 
 /**
  * Re-runs search_homes with changed criteria (a dropped filter, a nearby area)
- * and tells the model the search changed. A host that can't call tools gets
+ * and, once it returns, tells the model the new result: the tool's text plus
+ * the counts and ids the widget now shows. A host that can't call tools gets
  * the request as a chat message instead.
  */
 function research(args: SearchInput, fallback: string, note = fallback): void {
@@ -167,8 +177,19 @@ function research(args: SearchInput, fallback: string, note = fallback): void {
     host.sendMessage(fallback);
     return;
   }
-  host.setContext("The user re-ran the search from the HomeFit widget: " + note, { search: args });
-  void callTool("search_homes", args);
+  const lead = "The user re-ran the search from the HomeFit widget: " + note;
+  void callTool("search_homes", args).then((text) => {
+    if (text === undefined) {
+      host.setContext(lead + " It failed: " + state.error + " The widget still shows the previous results.", { search: args, failed: true });
+      return;
+    }
+    const o = state.results!;
+    host.setContext(lead + "\nThe widget now shows this result, replacing the earlier one:\n" + text, {
+      total_matches: o.total_matches,
+      shown: o.homes.map((h) => h.id),
+      criteria: o.echo,
+    });
+  });
 }
 
 /* ---------- formatting ---------- */
@@ -456,8 +477,12 @@ function followUps(o: SearchOutput): FollowUp[] {
   if (o.relaxation) {
     const r = o.relaxation;
     const adds = " That should add " + r.adds + " home" + (r.adds === 1 ? "" : "s") + ".";
-    out.push(
-      r.field === "must_have_strict" && !r.also
+    // "Allow homes that don't say" keeps every must-have, so it leads the row.
+    const allow = r.field === "must_have_strict" && !r.also;
+    out.splice(
+      allow ? 0 : out.length,
+      0,
+      allow
         ? {
             kind: "drop",
             label: "Allow homes that don't say",

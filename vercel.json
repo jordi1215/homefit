@@ -1,5 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/mcp", "destination": "/api/mcp" }],
+  "rewrites": [
+    { "source": "/mcp", "destination": "/api/mcp" },
+    { "source": "/icon.png", "destination": "/api/icon" },
+    { "source": "/favicon.ico", "destination": "/api/icon" }
+  ],
   "functions": { "api/mcp.ts": { "maxDuration": 10 } }
 }

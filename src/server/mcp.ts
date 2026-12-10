@@ -19,6 +19,8 @@ import { searchHomes, searchSummary } from "../core/search.js";
 import { WIDGET_HTML } from "../widget/html.js";
 
 export const WIDGET_URI = "ui://homefit/app.html";
+/** Served by api/icon.ts on the public deployment. */
+export const ICON_URL = "https://homefit-theta.vercel.app/icon.png";
 /** MCP Apps resource type: text/html;profile=mcp-app. */
 export const WIDGET_MIME = RESOURCE_MIME_TYPE;
 
@@ -74,7 +76,12 @@ function errorResult(message: string): CallToolResult {
 }
 
 export function createServer(source: ListingSource = defaultSource): McpServer {
-  const server = new McpServer({ name: "homefit", version: "1.0.0" });
+  const server = new McpServer({
+    name: "homefit",
+    title: "HomeFit",
+    version: "1.0.0",
+    icons: [{ src: ICON_URL, mimeType: "image/png", sizes: ["128x128"] }],
+  });
 
   registerAppResource(
     server,

@@ -559,14 +559,22 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
   let relaxation: SearchOutput["relaxation"];
   let nearby: SearchOutput["nearby"];
   let near_misses: SearchOutput["near_misses"] = [];
+  let single_changes: SearchOutput["single_changes"];
   if (matches.length < 3) {
-    relaxation = relax(p, fresh, matches.length, passesAll, echo);
+    const gain = (skip: Filter[]) => fresh.filter((l) => passesAll(l, skip)).length - matches.length;
+    const droppable = p.filters.filter((f) => f.field !== "exclude_ids");
+    relaxation = relax(droppable, gain, echo);
     near_misses = nearMisses(p, fresh, input).map(({ l, failed }) => ({
       ...card(l, input, p),
       matched: matchChips(l, input, p, new Set(failed.map((f) => f.field))),
       misses: failed.map((f): NearMiss => ({ field: f.field, label: f.miss(l).label })),
     }));
-    nearby = nearbyArea(place, p, source, input, matches.length, echo);
+    const area = nearbyArea(place, p, source, input, matches.length, echo);
+    nearby = area?.nearby;
+    single_changes = {
+      drops: droppable.map((f) => ({ drop: f.label, field: f.field, adds: gain([f]) })),
+      wider_area_adds: area?.widerAdds,
+    };
   }
 
   const limit = Math.min(input.limit ?? DEFAULT_LIMIT, 10);
@@ -586,6 +594,7 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
       relaxation,
       nearby,
       near_misses,
+      single_changes,
       data: { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : "Listing data" },
       echo,
     },
@@ -598,15 +607,7 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
  * on, dropping strict comes first whenever it adds a home: it keeps every
  * must-have and only lets in homes that don't say.
  */
-function relax(
-  p: Plan,
-  fresh: Listing[],
-  matched: number,
-  passesAll: (l: Listing, skip?: Filter[]) => boolean,
-  echo: SearchInput,
-): SearchOutput["relaxation"] {
-  const droppable = p.filters.filter((f) => f.field !== "exclude_ids");
-  const gain = (skip: Filter[]) => fresh.filter((l) => passesAll(l, skip)).length - matched;
+function relax(droppable: Filter[], gain: (skip: Filter[]) => number, echo: SearchInput): SearchOutput["relaxation"] {
   let best: { drops: Filter[]; adds: number } | undefined;
   const consider = (drops: Filter[]) => {
     const adds = gain(drops);
@@ -647,8 +648,9 @@ function nearMisses(p: Plan, fresh: Listing[], input: SearchInput): { l: Listing
 }
 
 /**
- * The nearest covered area, within NEARBY_KM of the searched place, where the
- * same search has more matches than here. Absent when no such area exists.
+ * `nearby`: the nearest covered area, within NEARBY_KM of the searched place,
+ * where the same search has more matches than here. `widerAdds`: matches in all
+ * those areas together. Undefined when the place has no center.
  */
 function nearbyArea(
   place: { center?: { lat: number; lng: number }; test: (l: Listing) => boolean },
@@ -657,13 +659,15 @@ function nearbyArea(
   input: SearchInput,
   matched: number,
   echo: SearchInput,
-): SearchOutput["nearby"] {
+): { nearby: SearchOutput["nearby"]; widerAdds: number } | undefined {
   const c = place.center;
   if (!c) return undefined;
   const all = source.all().filter((l) => l.mode === input.mode && !isStale(l, source.asOf));
   const areas = NEIGHBORHOODS.map((h) => ({ h, km: haversineKm(c.lat, c.lng, h.lat, h.lng) }))
     .filter(({ km }) => km <= NEARBY_KM)
     .sort((a, b) => a.km - b.km);
+  let nearby: SearchOutput["nearby"];
+  let widerAdds = 0;
   for (const { h } of areas) {
     const there = resolvePlace(h.name);
     if (!there.ok) continue;
@@ -671,9 +675,10 @@ function nearbyArea(
     // Skip areas the search already covers, such as a neighborhood inside a searched city.
     if (inArea.some((l) => place.test(l))) continue;
     const count = all.filter((l) => there.test(l) && !place.test(l) && p.filters.every((f) => f.test(l))).length;
-    if (count > matched) return { place: h.name, label: there.label, matches: count, args: { ...echo, place: h.name } };
+    widerAdds += count;
+    if (!nearby && count > matched) nearby = { place: h.name, label: there.label, matches: count, args: { ...echo, place: h.name } };
   }
-  return undefined;
+  return { nearby, widerAdds };
 }
 
 /** The text a non-widget host (or the model) reads. Short, and no repeat of every card. */
@@ -695,10 +700,16 @@ export function searchSummary(o: SearchOutput): string {
   if (unknown.length) lines.push(`Ignored, not search_homes fields: ${unknown.join("; ")}.`);
   if (declined.length) lines.push(`Declined: ${declined.join("; ")}. ${o.criteria.find((c) => c.status === "declined")?.note ?? ""}`);
   if (o.hidden_stale) lines.push(`Hid ${o.hidden_stale} listing${o.hidden_stale === 1 ? "" : "s"} not seen in ${STALE_DAYS}+ days.`);
+  if (o.single_changes) {
+    const { drops, wider_area_adds } = o.single_changes;
+    const each = drops.map((d) => `${d.field === STRICT ? "allowing homes that don't say" : `dropping "${d.drop}"`} adds ${d.adds}`);
+    if (wider_area_adds !== undefined) each.push(`searching covered areas within ${NEARBY_KM} km too adds ${wider_area_adds}`);
+    lines.push(`One change at a time: ${each.join("; ")}.`);
+  }
   if (o.relaxation) {
     const r = o.relaxation;
-    const what = r.field === STRICT && !r.also ? "Allowing homes that don't say" : `Dropping "${r.drop}"${r.also ? ` and "${r.also.drop}"` : ""}`;
-    lines.push(`${what} would add ${r.adds}.`);
+    if (r.also) lines.push(`No single change adds a home. Dropping "${r.drop}" and "${r.also.drop}" together would add ${r.adds}.`);
+    else lines.push(`${r.field === STRICT ? "Allowing homes that don't say" : `Dropping "${r.drop}"`} would add ${r.adds}.`);
   }
   if (o.nearby) lines.push(`${o.nearby.label} has ${o.nearby.matches} that fit${o.nearby.matches === 1 ? "s" : ""} the same search.`);
   o.homes.forEach((h, i) => {

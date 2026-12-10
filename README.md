@@ -124,11 +124,11 @@ Layout:
 
 ## Live server
 
-Deployed on Vercel Hobby (free tier): `https://homefit-theta.vercel.app/mcp`. Add it in ChatGPT as a connector (Settings → Apps & Connectors, developer mode). Other deployment URLs sit behind Vercel Authentication; use this one.
+Deployed on Vercel Hobby (free tier): `https://homefit-theta.vercel.app/mcp`. Add it in ChatGPT under Plugins → + → **Add custom MCP server**, with no authentication; developer mode isn't needed. Other deployment URLs sit behind Vercel Authentication; use this one.
 
 ## Not done yet
 
-- Not run inside ChatGPT yet.
+- Ran in ChatGPT (free plan) on Dec 10: search, chip tap, Show cheaper, compare, tour checklist and near misses all rendered and worked.
 - `preferredDisplayMode: "inline"` is set on the resource, but where ChatGPT reads it is unverified.
 - Commute times are straight-line distance times a road factor, not routing. Flood zones are demo values.
 
