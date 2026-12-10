@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { searchHomes } from "../../src/core/search.js";
+import type { SearchInput } from "../../src/core/schemas.js";
+import { listing, sourceOf } from "../helpers/fixtures.js";
+
+const src = sourceOf([listing("a", { has: ["garage", "dog_ok"] })]);
+
+function criteria(input: SearchInput) {
+  const r = searchHomes(input, src);
+  if (!r.ok) throw new Error(r.message);
+  return r.output.criteria;
+}
+
+describe("receipt", () => {
+  const full: SearchInput = {
+    mode: "rent",
+    place: "Zilker",
+    max_price: 2500,
+    max_monthly_cost: 2600,
+    beds_min: 2,
+    baths_min: 1,
+    sqft_min: 700,
+    property_types: ["apartment", "condo"],
+    must_have: ["garage", "in_unit_laundry"],
+    nice_to_have: ["pool"],
+    pets: ["dog", "cat"],
+    commute: [{ to: "UT Austin", max_minutes: 30 }, { to: "Grandma's place", max_minutes: 20 }],
+    avoid_flood_zone: true,
+    other_requests: ["safe neighborhood", "lots of natural light"],
+    exclude_ids: ["zzz"],
+    sort: "fit",
+    limit: 6,
+  };
+
+  it("gives every criterion field exactly one line with the right status", () => {
+    const got = Object.fromEntries(criteria(full).map((c) => [c.field, `${c.kind}/${c.status}`]));
+    expect(got).toEqual({
+      mode: "hard/applied",
+      place: "hard/applied",
+      max_price: "hard/applied",
+      max_monthly_cost: "hard/applied",
+      beds_min: "hard/applied",
+      baths_min: "hard/applied",
+      sqft_min: "hard/applied",
+      property_types: "hard/applied",
+      "must_have:garage": "hard/applied",
+      "must_have:in_unit_laundry": "hard/applied",
+      "nice_to_have:pool": "soft/applied",
+      "pets:dog": "hard/applied",
+      "pets:cat": "hard/applied",
+      "commute:UT Austin": "hard/approximated",
+      "commute:Grandma's place": "hard/unverified",
+      avoid_flood_zone: "hard/applied",
+      "other_requests:safe neighborhood": "declined/declined",
+      "other_requests:lots of natural light": "unsupported/unsupported",
+      exclude_ids: "hard/applied",
+    });
+    // No field appears twice.
+    const fields = criteria(full).map((c) => c.field);
+    expect(new Set(fields).size).toBe(fields.length);
+  });
+
+  it("marks the buy monthly-cost cap as approximated and pets as unverified", () => {
+    const c = criteria({ mode: "buy", place: "Zilker", max_monthly_cost: 5000, pets: ["dog"], must_have: ["no_hoa"] });
+    expect(c.find((x) => x.field === "max_monthly_cost")!.status).toBe("approximated");
+    expect(c.find((x) => x.field === "pets:dog")!.status).toBe("unverified");
+    expect(c.find((x) => x.field === "must_have:no_hoa")!.status).toBe("applied");
+  });
+
+  it("does not check HOA on rentals", () => {
+    const c = criteria({ mode: "rent", place: "Zilker", must_have: ["no_hoa"] });
+    expect(c.find((x) => x.field === "must_have:no_hoa")!.status).toBe("unverified");
+  });
+
+  it("carries the fixed decline copy and still runs the search", () => {
+    const r = searchHomes({ mode: "rent", place: "Zilker", other_requests: ["people like us"] }, src);
+    expect(r.ok && r.output.homes.length).toBe(1);
+    const declined = r.ok ? r.output.criteria.find((c) => c.status === "declined") : undefined;
+    expect(declined?.note).toMatch(/^I don't filter on who lives nearby\./);
+  });
+
+  it("echoes the input so the model can refine it", () => {
+    const r = searchHomes(full, src);
+    expect(r.ok && r.output.echo).toEqual(full);
+  });
+});

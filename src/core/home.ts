@@ -1,0 +1,165 @@
+import { findAnchor } from "../data/places.js";
+import { defaultSource, type ListingSource } from "../data/source.js";
+import { TAGS, TAG_LABELS, type Listing, type Tag } from "../types.js";
+import { estimateMonthly } from "./monthly.js";
+import type { CompareOutput, DetailOutput, HomeCard } from "./schemas.js";
+import { DEMO_LABEL, commuteMinutes, floodLabel, monthlyFor } from "./search.js";
+
+const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+const RENT_ONLY: Tag[] = ["dog_ok", "cat_ok"];
+const BUY_ONLY: Tag[] = ["no_hoa", "new_roof"];
+
+function dataInfo(source: ListingSource) {
+  return { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : "Listing data" };
+}
+
+function baseCard(l: Listing): HomeCard {
+  const why: string[] = [];
+  const watch: string[] = [];
+  for (const tag of TAGS) {
+    const c = l.tags[tag];
+    if (c?.status === "ok" && c.value) why.push(`${TAG_LABELS[tag]} (listed)`);
+  }
+  if (l.flood.status === "ok" && l.flood.value.high_risk) watch.push(`Flood zone ${l.flood.value.zone}, high risk (demo flood table)`);
+  if (l.mode === "buy" && (l.hoaMonthly ?? 0) >= 250) watch.push(`HOA ${usd(l.hoaMonthly!)}/mo`);
+  if (l.daysOnMarket > 60) watch.push(`On the market ${l.daysOnMarket} days: ask why`);
+  return {
+    id: l.id,
+    address: l.address,
+    neighborhood: l.neighborhood,
+    city: l.city,
+    mode: l.mode,
+    propertyType: l.propertyType,
+    price: l.price,
+    beds: l.beds,
+    baths: l.baths,
+    sqft: l.sqft,
+    lat: l.lat,
+    lng: l.lng,
+    daysOnMarket: l.daysOnMarket,
+    lastSeenDate: l.lastSeenDate,
+    why_match: why,
+    watch_out: watch,
+    monthly: monthlyFor(l),
+    flood: floodLabel(l),
+  };
+}
+
+export type ToolResult<T> = { ok: true; output: T } | { ok: false; message: string };
+
+export function getHome(id: string, source: ListingSource = defaultSource): ToolResult<DetailOutput> {
+  const l = source.byId(id);
+  if (!l) return { ok: false, message: `No home with id "${id}". Use an id from search_homes results.` };
+
+  const monthly =
+    l.mode === "buy"
+      ? (() => {
+          const m = estimateMonthly({ price: l.price, state: l.state, hoa_monthly: l.hoaMonthly });
+          return { total: m.total, parts: { ...m.parts }, assumptions: m.assumptions };
+        })()
+      : { total: l.price, parts: { rent: l.price }, assumptions: ["Listed rent only. Utilities, deposits and fees are not in the data."] };
+
+  const skip = l.mode === "rent" ? BUY_ONLY : RENT_ONLY;
+  const checks: DetailOutput["checks"] = TAGS.filter((t) => !skip.includes(t)).map((tag) => {
+    const c = l.tags[tag];
+    if (!c || c.status === "not_in_listing") return { label: TAG_LABELS[tag], value: "Not stated", status: "not_in_listing" as const };
+    if (c.status === "unverified") return { label: TAG_LABELS[tag], value: c.reason, status: "unverified" as const };
+    return { label: TAG_LABELS[tag], value: c.value ? "Yes" : "No", status: "ok" as const, source: c.source, asOf: c.asOf };
+  });
+  if (l.flood.status === "ok") {
+    checks.push({ label: "Flood zone", value: floodLabel(l)!, status: "ok", source: l.flood.source, asOf: l.flood.asOf });
+  } else {
+    checks.push({ label: "Flood zone", value: "Not checked", status: l.flood.status });
+  }
+  checks.push({ label: "Last seen active", value: l.lastSeenDate, status: "ok", source: l.source.name, asOf: l.source.asOf });
+
+  return {
+    ok: true,
+    output: {
+      view: "detail",
+      home: { ...baseCard(l), state: l.state, zip: l.zip, yearBuilt: l.yearBuilt, hoaMonthly: l.hoaMonthly },
+      monthly,
+      checks,
+      source: l.source,
+      data: dataInfo(source),
+    },
+  };
+}
+
+export function compareHomes(ids: string[], commuteTo: string | undefined, source: ListingSource = defaultSource): ToolResult<CompareOutput> {
+  const unique = [...new Set(ids)];
+  if (unique.length < 2 || unique.length > 4) return { ok: false, message: "Compare takes 2 to 4 different home ids." };
+  const missing = unique.filter((id) => !source.byId(id));
+  if (missing.length) return { ok: false, message: `Unknown home id(s): ${missing.join(", ")}. Use ids from search_homes results.` };
+  const homes = unique.map((id) => source.byId(id)!);
+  const anchor = commuteTo ? findAnchor(commuteTo) : undefined;
+
+  const rows: CompareOutput["rows"] = [];
+  const giveUp: string[][] = homes.map(() => []);
+  const idxs = (vals: number[], pick: (xs: number[]) => number) => {
+    const target = pick(vals);
+    return vals.every((v) => v === target) ? [] : vals.flatMap((v, i) => (v === target ? [i] : []));
+  };
+
+  const numericRow = (
+    label: string,
+    vals: (number | undefined)[],
+    fmt: (n: number) => string,
+    better: "low" | "high",
+    loss: (diff: number) => string,
+  ) => {
+    const known = vals.filter((v): v is number => v !== undefined);
+    const target = known.length ? (better === "low" ? Math.min(...known) : Math.max(...known)) : undefined;
+    const best =
+      target === undefined || known.length < 2 || known.every((v) => v === target)
+        ? []
+        : vals.flatMap((v, i) => (v === target ? [i] : []));
+    rows.push({ label, values: vals.map((v) => (v === undefined ? "Not stated" : fmt(v))), best });
+    if (best.length && target !== undefined) {
+      vals.forEach((v, i) => {
+        if (v !== undefined && v !== target) giveUp[i]!.push(loss(Math.abs(v - target)));
+      });
+    }
+  };
+
+  const monthly = homes.map((l) => monthlyFor(l).total);
+  numericRow("Price", homes.map((l) => l.price), (n) => usd(n), "low", (d) => `${usd(d)} more than the cheapest`);
+  numericRow("Monthly cost (est.)", monthly, (n) => `${usd(n)}/mo`, "low", (d) => `${usd(d)}/mo more to live in`);
+  numericRow("Beds", homes.map((l) => l.beds), String, "high", (d) => `${d} fewer bed${d === 1 ? "" : "s"}`);
+  numericRow("Baths", homes.map((l) => l.baths), String, "high", (d) => `${d} fewer bath${d === 1 ? "" : "s"}`);
+  numericRow("Sq ft", homes.map((l) => l.sqft), (n) => n.toLocaleString("en-US"), "high", (d) => `${d.toLocaleString("en-US")} sq ft smaller`);
+
+  const flood = homes.map((l) => (l.flood.status === "ok" && l.flood.value.high_risk ? 1 : 0));
+  const floodBest = idxs(flood, (xs) => Math.min(...xs));
+  rows.push({ label: "Flood (demo table)", values: homes.map((l) => floodLabel(l) ?? "Not checked"), best: floodBest });
+  if (floodBest.length) flood.forEach((f, i) => f && giveUp[i]!.push("High-risk flood zone"));
+
+  if (anchor) {
+    numericRow(
+      `Drive to ${anchor.name} (est.)`,
+      homes.map((l) => commuteMinutes(l, anchor)),
+      (n) => `${n} min`,
+      "low",
+      (d) => `${d} min longer drive to ${anchor.name}`,
+    );
+  }
+  rows.push({ label: "Days on market", values: homes.map((l) => String(l.daysOnMarket)), best: [] });
+
+  return {
+    ok: true,
+    output: {
+      view: "compare",
+      homes: homes.map((l, i) => ({
+        id: l.id,
+        address: l.address,
+        neighborhood: l.neighborhood,
+        mode: l.mode,
+        give_up: giveUp[i]!.length ? giveUp[i]! : ["Nothing on these rows: best or tied on each"],
+      })),
+      rows,
+      commute_to: anchor?.name,
+      data: dataInfo(source),
+    },
+  };
+}
