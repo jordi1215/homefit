@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HomeFit</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #111418; --muted: #5b6470; --line: #e3e6ea; --card: #fafbfc;
+    --ok: #1a7f37; --ok-bg: #e6f4ea; --approx: #8a5a00; --approx-bg: #fff4d6;
+    --grey: #59636e; --grey-bg: #eef0f2; --accent: #0b5cad; --accent-bg: #e8f1fb;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  [data-theme="dark"] {
+    --bg: #17191c; --fg: #eef0f2; --muted: #a2aab3; --line: #2e3237; --card: #1e2125;
+    --ok: #6fd38a; --ok-bg: #173322; --approx: #f2c45a; --approx-bg: #3a2f12;
+    --grey: #b0b8c1; --grey-bg: #2a2e33; --accent: #7db7f5; --accent-bg: #1a2b40;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.4; }
+  button { font: inherit; color: inherit; cursor: pointer; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); padding: 0 14px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .wrap { padding: 12px; }
+  .demo { display: inline-block; font-size: 12px; font-weight: 600; color: var(--approx); background: var(--approx-bg); border-radius: 6px; padding: 2px 8px; }
+  .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .head h1 { font-size: 15px; margin: 0; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chip { min-height: 32px; border-radius: 16px; padding: 0 12px; font-size: 12px; border: 0; }
+  .chip.applied { background: var(--ok-bg); color: var(--ok); }
+  .chip.approximated { background: var(--approx-bg); color: var(--approx); }
+  .chip.unverified, .chip.unsupported { background: var(--grey-bg); color: var(--grey); }
+  .chip.declined { background: var(--grey-bg); color: var(--grey); text-decoration: line-through; }
+  .note { font-size: 12px; color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .relax { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; margin: 4px 0 10px; }
+  .layout { display: block; }
+  /* Fullscreen: header, list beside map, then the action bar, all in one screen. */
+  body.fullscreen .wrap { height: 100vh; display: flex; flex-direction: column; }
+  .fullscreen .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(320px, 1fr) minmax(320px, 1.2fr); gap: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .fullscreen .cards { grid-template-columns: 1fr; align-content: start; overflow: auto; min-height: 0; }
+  .fullscreen .map { min-height: 0; }
+  .card { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 10px; display: grid; grid-template-columns: 64px 1fr; gap: 10px; }
+  .card.hl { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+  .tile { width: 64px; height: 64px; border-radius: 10px; background: var(--grey-bg); color: var(--grey); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; font-weight: 600; text-transform: capitalize; }
+  .price { font-size: 16px; font-weight: 700; }
+  .facts, .meta { color: var(--muted); font-size: 12px; }
+  .why { margin-top: 4px; font-size: 13px; }
+  .why::before { content: "✓ "; color: var(--ok); }
+  .watch { margin-top: 2px; font-size: 13px; color: var(--approx); }
+  .watch::before { content: "! "; font-weight: 700; }
+  .actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+  .actions label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; cursor: pointer; }
+  .actions input { width: 20px; height: 20px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .map { border: 1px solid var(--line); border-radius: 12px; background: var(--card); min-height: 360px; }
+  .map svg { width: 100%; height: 100%; display: block; }
+  .pin rect { fill: var(--bg); stroke: var(--accent); stroke-width: 1.5; }
+  .pin text { fill: var(--fg); font-size: 11px; font-weight: 600; }
+  .pin.hl rect { fill: var(--accent); }
+  .pin.hl text { fill: #fff; }
+  .pin { cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.best { color: var(--ok); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  .checks { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; }
+  .checks .src { grid-column: 1 / -1; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+  .empty { padding: 20px; text-align: center; color: var(--muted); }
+  @media (max-width: 480px) {
+    .cards { grid-template-columns: 1fr; }
+    .fullscreen .layout { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="root" class="wrap"><div class="empty">Loading homes…</div></div>
+<script>/*WIDGET_JS*/</script>
+</body>
+</html>

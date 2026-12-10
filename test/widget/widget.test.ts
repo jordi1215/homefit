@@ -1,0 +1,182 @@
+/**
+ * Renders the widget in headless Chromium.
+ *
+ * The main suite runs it the way an MCP Apps host does: in a sandboxed iframe,
+ * connected over postMessage to the official AppBridge, fed a real
+ * search_homes result. The last suite checks the legacy window.openai
+ * fallback with no MCP Apps host present.
+ */
+import { mkdirSync } from "node:fs";
+import { chromium, type Browser, type FrameLocator, type Page } from "playwright";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { startHarness, type Harness } from "../../harness/server.js";
+
+type HostCall = { type: string; name?: string; args?: Record<string, unknown>; text?: string; role?: string; mode?: string; structuredContent?: unknown; state?: unknown };
+
+let harness: Harness;
+let browser: Browser;
+let page: Page;
+let widget: FrameLocator;
+let consoleErrors: string[];
+
+const SCREENS = new URL("../../docs/screens/", import.meta.url);
+const hostCalls = (p: Page = page) => p.evaluate(() => (window as unknown as { __hostCalls: HostCall[] }).__hostCalls);
+
+function trackErrors(p: Page) {
+  consoleErrors = [];
+  p.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+  p.on("pageerror", (e) => consoleErrors.push(e.message));
+}
+
+async function openHost(width = 900, scale = 1): Promise<Page> {
+  const p = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: scale });
+  trackErrors(p);
+  await p.goto(harness.url);
+  await p.frameLocator("#widget").locator("[data-card]").first().waitFor();
+  return p;
+}
+
+beforeAll(async () => {
+  mkdirSync(SCREENS, { recursive: true });
+  harness = await startHarness();
+  browser = await chromium.launch();
+});
+
+afterAll(async () => {
+  await browser?.close();
+  await harness?.close();
+});
+
+describe("in an MCP Apps host (AppBridge over postMessage)", () => {
+  beforeEach(async () => {
+    page = await openHost();
+    widget = page.frameLocator("#widget");
+  });
+
+  it("completes the ui/initialize handshake and renders the delivered tool result", async () => {
+    expect((await hostCalls()).map((c) => c.type)).toContain("initialized");
+    await expect(widget.locator("body").getAttribute("data-bridge")).resolves.toBe("mcp-apps");
+    await expect(widget.locator("[data-card]").count()).resolves.toBe(6);
+  });
+
+  it("opens inline: no map until fullscreen is requested", async () => {
+    await expect(widget.locator("[data-testid=map]").count()).resolves.toBe(0);
+    await expect(widget.locator("[data-act=fullscreen]").count()).resolves.toBe(1);
+    expect((await hostCalls()).some((c) => c.type === "displayMode")).toBe(false);
+  });
+
+  it("shows six cards, the receipt chips, a watch-out and the demo label", async () => {
+    const chips = widget.locator("[data-testid=receipt] .chip");
+    await expect(chips.count()).resolves.toBeGreaterThanOrEqual(8);
+    await expect(widget.locator(".chip.declined").innerText()).resolves.toBe("safe neighborhood");
+    await expect(widget.locator(".chip.unsupported").innerText()).resolves.toBe("lots of natural light");
+    await expect(widget.locator("[data-testid=watch-out]").count()).resolves.toBeGreaterThanOrEqual(1);
+    await expect(widget.locator("[data-testid=demo-label]").innerText()).resolves.toBe("Demo data, not for sale");
+    for (const text of await widget.locator("[data-card] .meta").allInnerTexts()) expect(text).toContain("Demo data, not for sale");
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("shows a chip's note when tapped", async () => {
+    await widget.locator(".chip.declined").click();
+    await expect(widget.locator("[data-testid=chip-note]").innerText()).resolves.toMatch(/I don't filter on who lives nearby/);
+  });
+
+  it("opens the detail view through tools/call get_home and tells the model which home is open", async () => {
+    const firstId = await widget.locator("[data-card]").first().getAttribute("data-card");
+    await widget.locator("[data-view]").first().click();
+    await widget.locator("[data-testid=checks]").waitFor();
+    const calls = await hostCalls();
+    expect(calls).toContainEqual({ type: "callTool", name: "get_home", args: { id: firstId } });
+    const ctx = calls.find((c) => c.type === "modelContext");
+    expect(ctx?.structuredContent).toEqual({ open_home: firstId });
+    await expect(widget.locator("text=Monthly cost").count()).resolves.toBe(1);
+    await page.screenshot({ path: new URL("detail-900.png", SCREENS).pathname, fullPage: true });
+    await widget.locator("[data-act=back]").click();
+    await expect(widget.locator("[data-card]").count()).resolves.toBe(6);
+    await expect
+      .poll(async () => (await hostCalls()).filter((c) => c.type === "modelContext").at(-1)?.structuredContent)
+      .toEqual({ open_home: null });
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("sends a ui/message to compare two selected homes", async () => {
+    const compare = widget.locator("[data-act=compare]");
+    await expect(compare.isDisabled()).resolves.toBe(true);
+    const ids = await widget.locator("[data-pick]").evaluateAll((els) => els.slice(0, 2).map((e) => e.getAttribute("data-pick")));
+    await widget.locator("[data-pick]").nth(0).check();
+    await widget.locator("[data-pick]").nth(1).check();
+    await compare.click();
+    await expect.poll(async () => (await hostCalls()).filter((c) => c.type === "message").length).toBe(1);
+    const msg = (await hostCalls()).find((c) => c.type === "message")!;
+    expect(msg.role).toBe("user");
+    expect(msg.text).toContain(ids[0]);
+    expect(msg.text).toContain(ids[1]);
+  });
+
+  it("requests fullscreen and shows a pin map of six pins", async () => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await widget.locator("[data-act=fullscreen]").click();
+    await widget.locator("[data-testid=map]").waitFor();
+    expect(await hostCalls()).toContainEqual({ type: "displayMode", mode: "fullscreen" });
+    await expect(widget.locator("[data-pin]").count()).resolves.toBe(6);
+    await widget.locator("[data-pin]").first().click();
+    const pinId = await widget.locator("[data-pin]").first().getAttribute("data-pin");
+    await expect(widget.locator(`[data-card="${pinId}"]`).getAttribute("class")).resolves.toContain("hl");
+    // The action bar stays on screen in fullscreen.
+    const bar = await widget.locator(".bar").boundingBox();
+    expect(bar!.y + bar!.height).toBeLessThanOrEqual(800);
+    await page.screenshot({ path: new URL("fullscreen-1200.png", SCREENS).pathname });
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("renders the compare view when the host delivers a compare_homes result", async () => {
+    const homes = (harness.toolResult.structuredContent as { homes: { id: string }[] }).homes;
+    const r = await harness.client.callTool({ name: "compare_homes", arguments: { ids: homes.slice(0, 3).map((h) => h.id), commute_to: "UT Austin" } });
+    await page.evaluate((res) => (window as unknown as { __deliver: (x: unknown) => Promise<void> }).__deliver(res), r);
+    await widget.locator("[data-testid=compare]").waitFor();
+    await expect(widget.locator("[data-testid=compare] thead th").count()).resolves.toBe(4);
+    await expect(widget.locator("text=What you give up").count()).resolves.toBe(1);
+    await page.screenshot({ path: new URL("compare-900.png", SCREENS).pathname, fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+});
+
+describe("screenshots", () => {
+  it.each([390, 900])("results at %d px wide", async (width) => {
+    const p = await openHost(width, 2);
+    const w = p.frameLocator("#widget");
+    if (width <= 480) {
+      // One column on phones, and touch targets of at least 44 px.
+      const xs = await w.locator("[data-card]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().x));
+      expect(new Set(xs).size).toBe(1);
+      const heights = await w.locator("[data-card] button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+      for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
+    }
+    // The host sizes the iframe (600 px to start) from the widget's
+    // ui/notifications/size-changed, so the whole list shows without scrolling.
+    const contentHeight = await w.locator("body").evaluate((b) => b.scrollHeight);
+    await expect.poll(() => p.locator("#widget").evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBeGreaterThanOrEqual(contentHeight - 2);
+    expect(contentHeight).not.toBe(600);
+    await p.screenshot({ path: new URL(`results-${width}.png`, SCREENS).pathname, fullPage: true });
+    await p.close();
+  });
+});
+
+describe("legacy fallback (window.openai, no MCP Apps host)", () => {
+  it("renders from window.openai.toolOutput and calls tools through window.openai", async () => {
+    const p = await browser.newPage({ viewport: { width: 900, height: 900 } });
+    trackErrors(p);
+    await p.goto(`${harness.url}legacy`);
+    await p.locator("[data-card]").first().waitFor();
+    await expect(p.locator("[data-card]").count()).resolves.toBe(6);
+    await expect(p.locator("body").getAttribute("data-bridge")).resolves.toBe("none");
+    const firstId = await p.locator("[data-card]").first().getAttribute("data-card");
+    await p.locator("[data-view]").first().click();
+    await p.locator("[data-testid=checks]").waitFor();
+    const calls = await hostCalls(p);
+    expect(calls).toContainEqual({ type: "callTool", name: "get_home", args: { id: firstId } });
+    expect(calls).toContainEqual({ type: "widgetState", state: { open_home: firstId } });
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+});

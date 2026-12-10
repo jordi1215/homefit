@@ -18,6 +18,17 @@ Facts below carry their origin. Claims I could not open at the source are marked
 
 These override anything below that says otherwise.
 
+## Widget correction (Dec 10, after pass 1)
+
+Pass 1 shipped the legacy Apps SDK shape (`text/html+skybridge`, `openai/outputTemplate`, reading `window.openai.toolOutput`). Newer research on OpenAI's current docs, where Apps are now Plugins built on MCP Apps, puts the widget back on the MCP Apps standard this design already preferred:
+
+1. **Resource.** The widget is an MCP Apps resource with MIME `text/html;profile=mcp-app`. Tools point at it with `_meta.ui.resourceUri`, not `openai/outputTemplate`.
+2. **Packages.** `@modelcontextprotocol/ext-apps@^1.7.5`, `@modelcontextprotocol/sdk@^1.32` and **zod 3**. ext-apps 2.x needs the split SDK packages and zod 4, so stay on 1.x. This replaces the "2.0.4" in section 6.
+3. **Bridge.** The widget reads tool results through the ext-apps `App` client (`ui/notifications/tool-result`). It acts through `tools/call`, `ui/message`, `ui/request-display-mode` and `ui/update-model-context`. `window.openai` is legacy and used only as a fallback when no MCP Apps host answers.
+4. **Display mode.** `preferredDisplayMode: "inline"` goes on the resource's `_meta.ui`, so results open inline, not fullscreen. The ext-apps 1.7.5 spec types do not list this key, and I could not open OpenAI's reference from the build box to confirm where ChatGPT reads it. Check it before the first ChatGPT run *(unverified)*.
+5. **Map and CSP.** The map stays a tile-free SVG, so `_meta.ui.csp` lists no external domains.
+6. **Build.** esbuild bundles the widget script, with the `App` client, into the single HTML file. Vite is not needed (see section 6).
+
 ## 1. Summary
 
 1. One product promise: **every criterion accounted for**. Each search returns a receipt that marks each ask as applied, approximated, unverified or declined. Each card says why it fits and what to watch out for.
@@ -176,9 +187,9 @@ This section decides the grade, so it gets the most care.
 
 | Piece | Choice |
 |---|---|
-| Runtime | Node 24, TypeScript, built in claude.ai/code, `@modelcontextprotocol/sdk` and `@modelcontextprotocol/ext-apps` (versions pinned at install; npm shows 1.32.2 and 2.0.4 today). |
+| Runtime | Node 24, TypeScript, built in claude.ai/code, `@modelcontextprotocol/sdk` and `@modelcontextprotocol/ext-apps` (sdk ^1.32 and ext-apps ^1.7.5 with zod 3; see the widget correction above). |
 | Transport | Stateless Streamable HTTP at `/mcp`. A new server instance per request, no session store. |
-| Widget build | Vite with `vite-plugin-singlefile` produces one HTML string served at `resources/read` with MIME `text/html;profile=mcp-app`. |
+| Widget build | esbuild bundles `src/widget/main.ts` into one HTML string, served at `resources/read` with MIME `text/html;profile=mcp-app`. |
 | Production | **Vercel Function** on Jordi's Hobby plan, deployed through the Vercel connector, free tier only. One deployment, no env vars. Keep the bundle small and the response fast, because Hobby limits function duration and size (check current limits before deploy, unverified). Freeze the production URL early. ChatGPT now derives the widget origin from the server URL and the cutover is Dec 15 (Branch `01`, unverified), so pick the final domain before any allowlisting. |
 | Local testing | `npm run dev` on port 3000, then **MCP Inspector** (`npx @modelcontextprotocol/inspector`) pointed at `http://localhost:3000/mcp`. The widget harness (section 7) renders the UI. No tunnel is needed. |
 | In ChatGPT (later, not tonight) | Settings, Connectors, add custom MCP server by URL, no auth. Branch `01` says this is listed for Business and Enterprise/Edu on web, and Plus and Pro reports conflict (unverified). A quick tunnel (`cloudflared tunnel --url http://localhost:3000`) is the fallback if the Vercel URL is not ready. |

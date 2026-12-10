@@ -1,0 +1,157 @@
+/**
+ * Protocol end to end: the real HTTP server on a random port, the real MCP
+ * client from the SDK, Streamable HTTP in between.
+ */
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { compareOutputSchema, detailOutputSchema, searchOutputSchema } from "../../src/core/schemas.js";
+import { defaultSource } from "../../src/data/source.js";
+import { startServer } from "../../src/server/dev.js";
+
+let server: Awaited<ReturnType<typeof startServer>>;
+let client: Client;
+
+const DEMO_QUERY = {
+  mode: "rent",
+  place: "Austin, TX",
+  max_price: 2600,
+  beds_min: 2,
+  pets: ["dog"],
+  must_have: ["in_unit_laundry"],
+  nice_to_have: ["fenced_yard"],
+  other_requests: ["safe neighborhood", "lots of natural light"],
+};
+
+beforeAll(async () => {
+  server = await startServer(0);
+  client = new Client({ name: "homefit-test", version: "1.0.0" });
+  await client.connect(new StreamableHTTPClientTransport(new URL(server.url)));
+});
+
+afterAll(async () => {
+  await client?.close();
+  await server?.close();
+});
+
+describe("tools/list", () => {
+  it("lists the four read-only tools with explicit hints", async () => {
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name).sort()).toEqual(["compare_homes", "estimate_monthly_cost", "get_home", "search_homes"]);
+    for (const t of tools) {
+      expect(t.annotations, t.name).toMatchObject({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+      expect(t.description!.length).toBeGreaterThan(40);
+      expect(t.outputSchema, t.name).toBeDefined();
+      // No input asks for credentials.
+      const fields = JSON.stringify(t.inputSchema.properties ?? {});
+      expect(fields).not.toMatch(/api[_-]?key|token|password|secret|credential/i);
+    }
+  });
+
+  it("links the widget tools to the widget with _meta.ui.resourceUri", async () => {
+    const { tools } = await client.listTools();
+    const meta = Object.fromEntries(tools.map((t) => [t.name, (t._meta?.ui as { resourceUri?: string } | undefined)?.resourceUri]));
+    expect(meta).toEqual({
+      search_homes: "ui://homefit/app.html",
+      get_home: "ui://homefit/app.html",
+      compare_homes: "ui://homefit/app.html",
+      estimate_monthly_cost: undefined,
+    });
+    // No legacy Apps SDK template key.
+    for (const t of tools) expect(t._meta?.["openai/outputTemplate"], t.name).toBeUndefined();
+  });
+});
+
+describe("resources", () => {
+  it("serves the widget as an MCP Apps resource that loads nothing external", async () => {
+    const { resources } = await client.listResources();
+    expect(resources.map((r) => [r.uri, r.mimeType])).toEqual([["ui://homefit/app.html", "text/html;profile=mcp-app"]]);
+    const { contents } = await client.readResource({ uri: "ui://homefit/app.html" });
+    expect(contents).toHaveLength(1);
+    const c = contents[0]! as { mimeType: string; text: string; _meta?: { ui?: Record<string, unknown> } };
+    expect(c.mimeType).toBe("text/html;profile=mcp-app");
+    expect(c.text).toMatch(/^<!doctype html>/i);
+    expect(c.text).toContain("ui/initialize");
+    // The bundle carries URL strings from library code (schema ids), but the
+    // page itself loads nothing from another origin.
+    expect(c.text).not.toMatch(/\b(src|href)\s*=\s*["']?(https?:)?\/\//i);
+    expect(c.text).not.toMatch(/url\(\s*["']?(https?:)?\/\//i);
+    expect(c.text).not.toMatch(/@import/i);
+    expect(c._meta?.ui).toEqual({
+      csp: { connectDomains: [], resourceDomains: [] },
+      prefersBorder: true,
+      preferredDisplayMode: "inline",
+    });
+  });
+});
+
+describe("tools/call", () => {
+  it("search_homes returns valid structured content and text", async () => {
+    const r = await client.callTool({ name: "search_homes", arguments: DEMO_QUERY });
+    expect(r.isError).toBeFalsy();
+    const out = searchOutputSchema.parse(r.structuredContent);
+    expect(out.homes).toHaveLength(6);
+    for (const h of out.homes) expect(defaultSource.byId(h.id), h.id).toBeDefined();
+    expect(out.data.kind).toBe("demo");
+    const text = (r.content as { type: string; text: string }[])[0]!.text;
+    expect(text).toMatch(/DEMO DATA/);
+    expect(text).toMatch(/Declined: safe neighborhood/);
+  });
+
+  it("is idempotent", async () => {
+    const a = await client.callTool({ name: "search_homes", arguments: DEMO_QUERY });
+    const b = await client.callTool({ name: "search_homes", arguments: DEMO_QUERY });
+    expect(b).toEqual(a);
+  });
+
+  it("returns an error result, not an empty widget, for an uncovered place", async () => {
+    const r = await client.callTool({ name: "search_homes", arguments: { mode: "buy", place: "Seattle, WA" } });
+    expect(r.isError).toBe(true);
+    expect((r.content as { text: string }[])[0]!.text).toMatch(/Covered areas/);
+    expect(r.structuredContent).toBeUndefined();
+  });
+
+  it("rejects input outside the schema", async () => {
+    const r = await client.callTool({ name: "search_homes", arguments: { mode: "lease", place: "Austin" } });
+    expect(r.isError).toBe(true);
+  });
+
+  it("get_home returns the detail view", async () => {
+    const r = await client.callTool({ name: "get_home", arguments: { id: "sfp-buy-001" } });
+    const out = detailOutputSchema.parse(r.structuredContent);
+    expect(out.view).toBe("detail");
+    expect(out.monthly.parts.principal_interest).toBeGreaterThan(0);
+    expect(out.checks.find((c) => c.label === "Flood zone")?.source).toMatch(/not a FEMA check/);
+  });
+
+  it("get_home reports an unknown id", async () => {
+    const r = await client.callTool({ name: "get_home", arguments: { id: "nope" } });
+    expect(r.isError).toBe(true);
+  });
+
+  it("compare_homes returns rows and what each home gives up", async () => {
+    const r = await client.callTool({ name: "compare_homes", arguments: { ids: ["sfp-buy-001", "sfp-buy-002", "sfp-buy-003"], commute_to: "Stanford" } });
+    const out = compareOutputSchema.parse(r.structuredContent);
+    expect(out.homes).toHaveLength(3);
+    expect(out.rows.map((x) => x.label)).toContain("Drive to Stanford University (est.)");
+    for (const h of out.homes) expect(h.give_up.length).toBeGreaterThan(0);
+  });
+
+  it("estimate_monthly_cost itemizes and labels its assumptions", async () => {
+    const r = await client.callTool({ name: "estimate_monthly_cost", arguments: { price: 500_000, down_pct: 20, rate_pct: 6, state: "TX", hoa_monthly: 100 } });
+    expect(r.structuredContent).toMatchObject({ total: 3481.54, loan_amount: 400_000 });
+    expect((r.content as { text: string }[])[0]!.text).toMatch(/Estimated \$3,481\.54\/mo/);
+  });
+});
+
+describe("http", () => {
+  it("answers GET /mcp with 405 (stateless, no SSE stream)", async () => {
+    const res = await fetch(server.url);
+    expect(res.status).toBe(405);
+  });
+
+  it("serves /health", async () => {
+    const res = await fetch(server.url.replace("/mcp", "/health"));
+    expect(await res.json()).toEqual({ ok: true });
+  });
+});
