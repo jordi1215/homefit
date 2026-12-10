@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- pass 7: near misses instead of dead ends.
+  - **Near misses.** When 0-2 homes match, `search_homes` returns up to 3 `near_misses`: homes in the same place that fail one or two hard filters, fewest misses first, then the smallest shortfall. Each names what it misses with numbers ("2 bd (you asked 3+)", "$2.69M, $690K over", "~50 min to Stanford (limit 25)"). They are never in `homes` or `total_matches`.
+  - **Two-filter relax.** If no single drop adds a home, the best pair is suggested (`relaxation.also`). Every relaxation carries `args`, the search with the criteria removed.
+  - **Nearby area.** `nearby` names the nearest covered neighborhood within 15 km where the same search has more matches, only when that is true in the data (Palo Alto ≤ $2M → "Menlo Park, CA has 2 that fit").
+  - **Unknown keys.** `search_homes` parses with `.passthrough()`, and each unknown top-level key gets an `unsupported` receipt line (`unknown:<key>`) with a hint, instead of being stripped silently. `echo` carries known fields only.
+  - **Widget.** A "Close, but not a match" section of dashed cards with red miss chips, under the matches or in place of the empty state. Drop and nearby buttons re-run `search_homes` over `tools/call` with `args`, falling back to `ui/message`. With no matches, the compare/map bar is hidden.
+  - **Text output.** Near misses listed under "Not matches, closest:", plus the pair drop and nearby lines.
+  - **Tests.** `npm test` passes: 201 tests in 12 files (unit 152, integration 16, widget 33), and typecheck is clean. Query bank #17 (Redwood City condo under $900k) now gets a pair relaxation where it had none.
+
 - pass 6: compare view for choosing a home.
   - **Criteria in.** `compare_homes` takes an optional `criteria` (the search's `echo`). The widget's "Compare top N" and "Compare selected" now call `compare_homes` directly over `tools/call` with it, rather than asking the model in a chat message. Each column gets the same why-matched chips as its result card. `matchAgainst` in `src/core/search.ts` reuses the card's `plan` and `matchChips`. If a home fails a criterion, its chip is left out and the criterion is listed under `misses`.
   - **Per home.** Estimated monthly cost (rent, or mortgage at 20% down plus tax, insurance and HOA, from the `estimate_monthly_cost` logic), drive times to `commute_to` and each commute limit, and a one-line verdict.

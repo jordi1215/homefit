@@ -1,10 +1,10 @@
-import { findAnchor, haversineKm, type Anchor } from "../data/places.js";
+import { findAnchor, haversineKm, NEIGHBORHOODS, type Anchor } from "../data/places.js";
 import { defaultSource, type ListingSource } from "../data/source.js";
 import { notStatedWatch, SQFT_NOT_STATED, TAG_LABELS, TAG_SHORT, type Listing, type Tag } from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import { resolvePlace } from "./place.js";
 import { classifyRequest } from "./requests.js";
-import type { Criterion, HomeCard, MatchChip, SearchInput, SearchOutput } from "./schemas.js";
+import { knownSearchInput, unknownSearchKeys, type Criterion, type HomeCard, type MatchChip, type NearMiss, type SearchInput, type SearchOutput } from "./schemas.js";
 
 export const DEFAULT_LIMIT = 6;
 export const STALE_DAYS = 14;
@@ -51,6 +51,29 @@ interface Filter {
   field: string;
   label: string;
   test: (l: Listing) => boolean;
+  /** For a home that fails: what it misses, with numbers, and how far off it is (0 = just, 1 = a whole step). */
+  miss: (l: Listing) => { label: string; off: number };
+  /** The search without this filter. */
+  drop: (input: SearchInput) => SearchInput;
+}
+
+/** Remove a key, or one entry of an array key (dropping the key when it empties). */
+function without<K extends keyof SearchInput>(input: SearchInput, key: K, keep?: (v: never) => boolean): SearchInput {
+  const out = { ...input };
+  const v = input[key];
+  if (keep && Array.isArray(v)) {
+    const rest = (v as never[]).filter(keep);
+    if (rest.length) (out as Record<string, unknown>)[key] = rest;
+    else delete out[key];
+  } else delete out[key];
+  return out;
+}
+
+/** "$1.18M", "$80K", "$950": short money for a near-miss line. */
+function missUsd(n: number): string {
+  if (n >= 1_000_000) return `$${String(Math.round(n / 10_000) / 100)}M`;
+  if (n >= 10_000) return `$${Math.round(n / 1000)}K`;
+  return usd(n);
 }
 
 interface Plan {
@@ -59,6 +82,38 @@ interface Plan {
   /** Tags that must hold (from must_have and pets), with their criterion field; unknown stays in. */
   required: { tag: Tag; field: string }[];
   anchors: { anchor: Anchor; max: number; field: string }[];
+}
+
+/** What a near miss says when the listing confirms it lacks a must-have. */
+const NO_TAG: Record<Tag, string> = {
+  fenced_yard: "Listing says no fenced yard",
+  adu: "Listing says no ADU",
+  in_unit_laundry: "Listing says no in-unit laundry",
+  garage: "Listing says no garage",
+  single_story: "Listing says not single story",
+  pool: "Listing says no pool",
+  home_office: "Listing says no home office",
+  no_hoa: "Has an HOA",
+  new_roof: "Listing says no new roof",
+  dog_ok: "Listing says no dogs",
+  cat_ok: "Listing says no cats",
+};
+
+/** A receipt line for an argument search_homes has no field for, so it is never dropped silently. */
+function unknownKey(key: string, value: unknown): Criterion {
+  const k = key.toLowerCase().replace(/[^a-z]/g, "");
+  const tag = k.length >= 3 ? (Object.keys(TAG_LABELS) as Tag[]).find((t) => t.replace(/_/g, "").includes(k) || k.includes(t.replace(/_/g, ""))) : undefined;
+  const hint =
+    tag ? ` For "${TAG_LABELS[tag]}", use must_have or nice_to_have: ["${tag}"].`
+    : value !== null && typeof value === "object" && !Array.isArray(value) ? " Put criteria at the top level of the call, not nested."
+    : "";
+  return {
+    field: `unknown:${key}`,
+    ask: key,
+    kind: "unsupported",
+    status: "unsupported",
+    note: `"${key}" is not a search_homes field, so it was not applied.${hint}`,
+  };
 }
 
 function petTag(p: "dog" | "cat"): Tag {
@@ -78,14 +133,32 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
   if (input.max_price !== undefined) {
     const cap = input.max_price;
     const ask = rent ? `Rent up to ${usd(cap)}/mo` : `Price up to ${usd(cap)}`;
-    filters.push({ field: "max_price", label: ask, test: (l) => l.price <= cap });
+    filters.push({
+      field: "max_price",
+      label: ask,
+      test: (l) => l.price <= cap,
+      miss: (l) =>
+        rent
+          ? { label: `${usd(l.price)}/mo, ${usd(l.price - cap)} over`, off: (l.price - cap) / cap / 0.1 }
+          : { label: `${missUsd(l.price)}, ${missUsd(l.price - cap)} over`, off: (l.price - cap) / cap / 0.1 },
+      drop: (i) => without(i, "max_price"),
+    });
     criteria.push({ field: "max_price", ask, kind: "hard", status: "applied" });
   }
 
   if (input.max_monthly_cost !== undefined) {
     const cap = input.max_monthly_cost;
     const ask = `Monthly cost up to ${usd(cap)}`;
-    filters.push({ field: "max_monthly_cost", label: ask, test: (l) => monthlyFor(l).total <= cap });
+    filters.push({
+      field: "max_monthly_cost",
+      label: ask,
+      test: (l) => monthlyFor(l).total <= cap,
+      miss: (l) => {
+        const m = monthlyFor(l).total;
+        return { label: `${rent ? "" : "~"}${usd(m)}/mo, ${usd(m - cap)} over`, off: (m - cap) / cap / 0.1 };
+      },
+      drop: (i) => without(i, "max_monthly_cost"),
+    });
     criteria.push(
       rent
         ? { field: "max_monthly_cost", ask, kind: "hard", status: "applied", note: "For rentals this is the rent. Utilities and fees are not in the data." }
@@ -102,46 +175,72 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
   if (input.beds_min !== undefined) {
     const min = input.beds_min;
     const ask = min === 0 ? "Studio or more" : `${min}+ beds`;
-    filters.push({ field: "beds_min", label: ask, test: (l) => l.beds >= min });
+    filters.push({
+      field: "beds_min",
+      label: ask,
+      test: (l) => l.beds >= min,
+      miss: (l) => ({ label: `${l.beds === 0 ? "Studio" : `${l.beds} bd`} (you asked ${min}+)`, off: min - l.beds }),
+      drop: (i) => without(i, "beds_min"),
+    });
     criteria.push({ field: "beds_min", ask, kind: "hard", status: "applied" });
   }
 
   if (input.baths_min !== undefined) {
     const min = input.baths_min;
     const ask = `${min}+ baths`;
-    filters.push({ field: "baths_min", label: ask, test: (l) => l.baths >= min });
+    filters.push({
+      field: "baths_min",
+      label: ask,
+      test: (l) => l.baths >= min,
+      miss: (l) => ({ label: `${l.baths} ba (you asked ${min}+)`, off: (min - l.baths) * 2 }),
+      drop: (i) => without(i, "baths_min"),
+    });
     criteria.push({ field: "baths_min", ask, kind: "hard", status: "applied" });
   }
 
   if (input.sqft_min !== undefined) {
     const min = input.sqft_min;
     const ask = `${min.toLocaleString("en-US")}+ sq ft`;
-    filters.push({ field: "sqft_min", label: ask, test: (l) => l.sqft === undefined || l.sqft >= min });
+    filters.push({
+      field: "sqft_min",
+      label: ask,
+      test: (l) => l.sqft === undefined || l.sqft >= min,
+      miss: (l) => ({ label: `${(l.sqft ?? 0).toLocaleString("en-US")} sq ft (you asked ${min.toLocaleString("en-US")}+)`, off: (min - (l.sqft ?? 0)) / min / 0.1 }),
+      drop: (i) => without(i, "sqft_min"),
+    });
     criteria.push({ field: "sqft_min", ask, kind: "hard", status: "applied", note: "Homes that don't list square footage stay in, marked not stated." });
   }
 
   if (input.property_types?.length) {
     const types = input.property_types;
     const ask = types.map((t) => t[0]!.toUpperCase() + t.slice(1)).join(" or ");
-    filters.push({ field: "property_types", label: ask, test: (l) => types.includes(l.propertyType) });
+    filters.push({
+      field: "property_types",
+      label: ask,
+      test: (l) => types.includes(l.propertyType),
+      miss: (l) => ({ label: `${l.propertyType[0]!.toUpperCase() + l.propertyType.slice(1)} (you asked ${ask.toLowerCase()})`, off: 1 }),
+      drop: (i) => without(i, "property_types"),
+    });
     criteria.push({ field: "property_types", ask, kind: "hard", status: "applied" });
   }
 
-  const requireTag = (field: string, tag: Tag, ask: string) => {
+  const requireTag = (field: string, tag: Tag, ask: string, drop: Filter["drop"]) => {
     if (tag === "no_hoa" && rent) {
       criteria.push({ field, ask, kind: "hard", status: "unverified", note: "Rentals don't carry HOA dues in this data, so this was not checked." });
       return;
     }
     required.push({ tag, field });
-    filters.push({ field, label: ask, test: (l) => tagState(l, tag) !== "no" });
+    filters.push({ field, label: ask, test: (l) => tagState(l, tag) !== "no", miss: () => ({ label: NO_TAG[tag], off: 1 }), drop });
     criteria.push({ field, ask, kind: "hard", status: "applied", note: "Homes that don't say stay in, marked not stated." });
   };
 
-  for (const tag of input.must_have ?? []) requireTag(`must_have:${tag}`, tag, TAG_LABELS[tag]);
+  for (const tag of input.must_have ?? []) {
+    requireTag(`must_have:${tag}`, tag, TAG_LABELS[tag], (i) => without(i, "must_have", (t: Tag) => t !== tag));
+  }
 
   for (const pet of input.pets ?? []) {
     const ask = pet === "dog" ? "Dog allowed" : "Cat allowed";
-    if (rent) requireTag(`pets:${pet}`, petTag(pet), ask);
+    if (rent) requireTag(`pets:${pet}`, petTag(pet), ask, (i) => without(i, "pets", (p: string) => p !== pet));
     else
       criteria.push({
         field: `pets:${pet}`,
@@ -170,7 +269,17 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
       continue;
     }
     anchors.push({ anchor, max: c.max_minutes, field: `commute:${c.to}` });
-    filters.push({ field: `commute:${c.to}`, label: ask, test: (l) => commuteMinutes(l, anchor) <= c.max_minutes });
+    const where = anchor.short ?? anchor.name;
+    filters.push({
+      field: `commute:${c.to}`,
+      label: ask,
+      test: (l) => commuteMinutes(l, anchor) <= c.max_minutes,
+      miss: (l) => {
+        const min = commuteMinutes(l, anchor);
+        return { label: `~${min} min to ${where} (limit ${c.max_minutes})`, off: (min - c.max_minutes) / c.max_minutes / 0.1 };
+      },
+      drop: (i) => without(i, "commute", (x: { to: string; max_minutes: number }) => x.to !== c.to || x.max_minutes !== c.max_minutes),
+    });
     criteria.push({
       field: `commute:${c.to}`,
       ask,
@@ -182,7 +291,13 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
 
   if (input.avoid_flood_zone) {
     const ask = "Outside high-risk flood zones";
-    filters.push({ field: "avoid_flood_zone", label: ask, test: (l) => !(l.flood.status === "ok" && l.flood.value.high_risk) });
+    filters.push({
+      field: "avoid_flood_zone",
+      label: ask,
+      test: (l) => !(l.flood.status === "ok" && l.flood.value.high_risk),
+      miss: (l) => ({ label: `Flood zone ${l.flood.status === "ok" ? l.flood.value.zone : ""}, high risk`, off: 1 }),
+      drop: (i) => without(i, "avoid_flood_zone"),
+    });
     criteria.push({
       field: "avoid_flood_zone",
       ask,
@@ -194,7 +309,13 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
 
   if (input.exclude_ids?.length) {
     const ids = new Set(input.exclude_ids);
-    filters.push({ field: "exclude_ids", label: "Not shown before", test: (l) => !ids.has(l.id) });
+    filters.push({
+      field: "exclude_ids",
+      label: "Not shown before",
+      test: (l) => !ids.has(l.id),
+      miss: () => ({ label: "Already shown", off: 1 }),
+      drop: (i) => without(i, "exclude_ids"),
+    });
     criteria.push({ field: "exclude_ids", ask: `Skipping ${ids.size} home${ids.size === 1 ? "" : "s"} already shown`, kind: "hard", status: "applied" });
   }
 
@@ -202,6 +323,8 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
     const v = classifyRequest(text);
     criteria.push({ field: `other_requests:${text}`, ask: text, kind: v.kind, status: v.kind, note: v.note });
   }
+
+  for (const key of unknownSearchKeys(input)) criteria.push(unknownKey(key, (input as Record<string, unknown>)[key]));
 
   return { filters, criteria, required, anchors };
 }
@@ -373,27 +496,36 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
 
 export type SearchResult = { ok: true; output: SearchOutput } | { ok: false; message: string };
 
+/** How far a nearby-area suggestion may be from the searched place, straight line. */
+export const NEARBY_KM = 15;
+export const MAX_NEAR_MISSES = 3;
+/** A home failing more criteria than this is not close enough to offer. */
+const MAX_MISSES = 2;
+
 export function searchHomes(input: SearchInput, source: ListingSource = defaultSource): SearchResult {
   const place = resolvePlace(input.place);
   if (!place.ok) return { ok: false, message: place.message };
 
+  const echo = knownSearchInput(input);
   const p = plan(input, place);
   const pool = source.all().filter((l) => l.mode === input.mode && place.test(l));
   const fresh = pool.filter((l) => !isStale(l, source.asOf));
-  const passesAll = (l: Listing, skip?: Filter) => p.filters.every((f) => f === skip || f.test(l));
+  const passesAll = (l: Listing, skip: Filter[] = []) => p.filters.every((f) => skip.includes(f) || f.test(l));
 
   const matches = fresh.filter((l) => passesAll(l));
   const hidden_stale = pool.filter((l) => isStale(l, source.asOf) && passesAll(l)).length;
 
   let relaxation: SearchOutput["relaxation"];
+  let nearby: SearchOutput["nearby"];
+  let near_misses: SearchOutput["near_misses"] = [];
   if (matches.length < 3) {
-    let best: { f: Filter; adds: number } | undefined;
-    for (const f of p.filters) {
-      if (f.field === "exclude_ids") continue;
-      const adds = fresh.filter((l) => passesAll(l, f)).length - matches.length;
-      if (adds > 0 && (!best || adds > best.adds)) best = { f, adds };
-    }
-    if (best) relaxation = { drop: best.f.label, field: best.f.field, adds: best.adds };
+    relaxation = relax(p, fresh, matches.length, passesAll, echo);
+    near_misses = nearMisses(p, fresh, input).map(({ l, failed }) => ({
+      ...card(l, input, p),
+      matched: matchChips(l, input, p, new Set(failed.map((f) => f.field))),
+      misses: failed.map((f): NearMiss => ({ field: f.field, label: f.miss(l).label })),
+    }));
+    nearby = nearbyArea(place, p, source, input, matches.length, echo);
   }
 
   const limit = Math.min(input.limit ?? DEFAULT_LIMIT, 10);
@@ -411,10 +543,92 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
       total_matches: matches.length,
       hidden_stale,
       relaxation,
+      nearby,
+      near_misses,
       data: { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : "Listing data" },
-      echo: input,
+      echo,
     },
   };
+}
+
+/**
+ * The drop that adds the most matches: one criterion if any single drop adds a
+ * home, else the best pair. Ties keep the receipt's order.
+ */
+function relax(
+  p: Plan,
+  fresh: Listing[],
+  matched: number,
+  passesAll: (l: Listing, skip?: Filter[]) => boolean,
+  echo: SearchInput,
+): SearchOutput["relaxation"] {
+  const droppable = p.filters.filter((f) => f.field !== "exclude_ids");
+  const gain = (skip: Filter[]) => fresh.filter((l) => passesAll(l, skip)).length - matched;
+  let best: { drops: Filter[]; adds: number } | undefined;
+  const consider = (drops: Filter[]) => {
+    const adds = gain(drops);
+    if (adds > 0 && (!best || adds > best.adds)) best = { drops, adds };
+  };
+  for (const f of droppable) consider([f]);
+  if (!best) droppable.forEach((f, i) => droppable.slice(i + 1).forEach((g) => consider([f, g])));
+  if (!best) return undefined;
+  const [first, second] = best.drops;
+  return {
+    drop: first!.label,
+    field: first!.field,
+    also: second && { drop: second.label, field: second.field },
+    adds: best.adds,
+    args: best.drops.reduce((args, f) => f.drop(args), echo),
+  };
+}
+
+/**
+ * Homes that fail at most two criteria, fewest misses first, then the smallest
+ * total shortfall. They are never matches: the caller keeps them out of `homes`.
+ */
+function nearMisses(p: Plan, fresh: Listing[], input: SearchInput): { l: Listing; failed: Filter[] }[] {
+  const shown = p.filters.find((f) => f.field === "exclude_ids");
+  const droppable = p.filters.filter((f) => f !== shown);
+  if (!droppable.length) return [];
+  return fresh
+    .filter((l) => !shown || shown.test(l))
+    .map((l) => {
+      const failed = droppable.filter((f) => !f.test(l));
+      return { l, failed, off: failed.reduce((s, f) => s + f.miss(l).off, 0) };
+    })
+    .filter((x) => x.failed.length > 0 && x.failed.length <= MAX_MISSES)
+    .sort((a, b) => a.failed.length - b.failed.length || a.off - b.off || a.l.price - b.l.price || a.l.id.localeCompare(b.l.id))
+    .slice(0, MAX_NEAR_MISSES);
+}
+
+/**
+ * The nearest covered area, within NEARBY_KM of the searched place, where the
+ * same search has more matches than here. Absent when no such area exists.
+ */
+function nearbyArea(
+  place: { center?: { lat: number; lng: number }; test: (l: Listing) => boolean },
+  p: Plan,
+  source: ListingSource,
+  input: SearchInput,
+  matched: number,
+  echo: SearchInput,
+): SearchOutput["nearby"] {
+  const c = place.center;
+  if (!c) return undefined;
+  const all = source.all().filter((l) => l.mode === input.mode && !isStale(l, source.asOf));
+  const areas = NEIGHBORHOODS.map((h) => ({ h, km: haversineKm(c.lat, c.lng, h.lat, h.lng) }))
+    .filter(({ km }) => km <= NEARBY_KM)
+    .sort((a, b) => a.km - b.km);
+  for (const { h } of areas) {
+    const there = resolvePlace(h.name);
+    if (!there.ok) continue;
+    const inArea = source.all().filter((l) => l.neighborhood === h.name);
+    // Skip areas the search already covers, such as a neighborhood inside a searched city.
+    if (inArea.some((l) => place.test(l))) continue;
+    const count = all.filter((l) => there.test(l) && !place.test(l) && p.filters.every((f) => f.test(l))).length;
+    if (count > matched) return { place: h.name, label: there.label, matches: count, args: { ...echo, place: h.name } };
+  }
+  return undefined;
 }
 
 /** The text a non-widget host (or the model) reads. Short, and no repeat of every card. */
@@ -426,18 +640,30 @@ export function searchSummary(o: SearchOutput): string {
   const applied = by("applied");
   const approx = by("approximated");
   const unverified = by("unverified");
-  const unsupported = by("unsupported");
+  const unsupported = o.criteria.filter((c) => c.status === "unsupported" && !c.field.startsWith("unknown:")).map((c) => c.ask);
+  const unknown = o.criteria.filter((c) => c.field.startsWith("unknown:")).map((c) => c.ask);
   const declined = by("declined");
   if (applied.length) lines.push(`Applied: ${applied.join("; ")}.`);
   if (approx.length) lines.push(`Approximated: ${approx.join("; ")}.`);
   if (unverified.length) lines.push(`Not checked: ${unverified.join("; ")}.`);
   if (unsupported.length) lines.push(`No data for: ${unsupported.join("; ")}.`);
+  if (unknown.length) lines.push(`Ignored, not search_homes fields: ${unknown.join("; ")}.`);
   if (declined.length) lines.push(`Declined: ${declined.join("; ")}. ${o.criteria.find((c) => c.status === "declined")?.note ?? ""}`);
   if (o.hidden_stale) lines.push(`Hid ${o.hidden_stale} listing${o.hidden_stale === 1 ? "" : "s"} not seen in ${STALE_DAYS}+ days.`);
-  if (o.relaxation) lines.push(`Dropping "${o.relaxation.drop}" would add ${o.relaxation.adds}.`);
+  if (o.relaxation) {
+    const r = o.relaxation;
+    lines.push(`Dropping "${r.drop}"${r.also ? ` and "${r.also.drop}"` : ""} would add ${r.adds}.`);
+  }
+  if (o.nearby) lines.push(`${o.nearby.label} has ${o.nearby.matches} that fit${o.nearby.matches === 1 ? "s" : ""} the same search.`);
   o.homes.forEach((h, i) => {
     const watch = h.watch_out[0] ? ` Watch: ${h.watch_out[0]}.` : "";
     lines.push(`${i + 1}. [${h.id}] ${h.address}, ${h.neighborhood}: ${priceLabel(h)}, ${h.beds} bd/${h.baths} ba. ${h.why_match[0]}.${watch}`);
   });
+  if (o.near_misses.length) {
+    lines.push("Not matches, closest:");
+    for (const h of o.near_misses) {
+      lines.push(`- [${h.id}] ${h.address}, ${h.neighborhood}: ${priceLabel(h)}, ${h.beds} bd/${h.baths} ba. Misses: ${h.misses.map((m) => m.label).join("; ")}.`);
+    }
+  }
   return lines.join("\n");
 }

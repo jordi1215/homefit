@@ -125,15 +125,15 @@ describe("relaxation", () => {
   it("names the filter whose drop adds the most homes", () => {
     const o = run({ max_price: 2000, beds_min: 3 }, list);
     expect(o.total_matches).toBe(0);
-    expect(o.relaxation).toEqual({ drop: "Rent up to $2,000/mo", field: "max_price", adds: 3 });
+    expect(o.relaxation).toEqual({ drop: "Rent up to $2,000/mo", field: "max_price", adds: 3, args: { mode: "rent", place: "Zilker", beds_min: 3 } });
   });
 
   it("is absent when 3 or more homes match", () => {
     expect(run({ beds_min: 3 }, list).relaxation).toBeUndefined();
   });
 
-  it("is absent when no single drop helps", () => {
-    expect(run({ max_price: 1000, beds_min: 5 }, list).relaxation).toBeUndefined();
+  it("is absent when even dropping two filters adds nothing", () => {
+    expect(run({ max_price: 1000, beds_min: 5, property_types: ["house"] }, list).relaxation).toBeUndefined();
   });
 });
 

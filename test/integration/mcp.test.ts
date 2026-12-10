@@ -107,6 +107,40 @@ describe("tools/call", () => {
     expect(text).toMatch(/Declined: safe neighborhood/);
   });
 
+  it("search_homes carries near misses, a two-filter drop and their re-run args in its output schema", async () => {
+    const { tools } = await client.listTools();
+    const schema = tools.find((t) => t.name === "search_homes")!.outputSchema as unknown as {
+      properties: Record<string, { items?: { properties?: Record<string, unknown> }; properties?: Record<string, unknown> }>;
+      required: string[];
+    };
+    expect(schema.required).toContain("near_misses");
+    expect(Object.keys(schema.properties.near_misses!.items!.properties!)).toEqual(expect.arrayContaining(["id", "address", "price", "matched", "misses"]));
+    expect(Object.keys(schema.properties.relaxation!.properties!)).toEqual(["drop", "field", "also", "adds", "args"]);
+    expect(Object.keys(schema.properties.nearby!.properties!)).toEqual(["place", "label", "matches", "args"]);
+
+    const query = { mode: "buy", place: "San Mateo", max_price: 1_600_000, beds_min: 3, commute: [{ to: "Stanford", max_minutes: 25 }] };
+    const r = await client.callTool({ name: "search_homes", arguments: query });
+    const out = searchOutputSchema.parse(r.structuredContent);
+    expect(out.total_matches).toBe(0);
+    expect(out.near_misses.map((h) => h.id)).toEqual(["sfp-buy-011", "sfp-buy-010"]);
+    expect(out.near_misses[0]!.misses).toEqual([
+      { field: "beds_min", label: "2 bd (you asked 3+)" },
+      { field: "commute:Stanford", label: "~50 min to Stanford (limit 25)" },
+    ]);
+    expect(out.relaxation?.also?.field).toBe("commute:Stanford");
+    const text = (r.content as { type: string; text: string }[])[0]!.text;
+    expect(text).toContain("Not matches, closest:");
+  });
+
+  it("search_homes reports unknown top-level keys in the receipt instead of dropping them", async () => {
+    const r = await client.callTool({ name: "search_homes", arguments: { mode: "rent", place: "Zilker", criteria: { beds_min: 2 }, yard: true } });
+    expect(r.isError).toBeFalsy();
+    const out = searchOutputSchema.parse(r.structuredContent);
+    expect(out.criteria.filter((c) => c.status === "unsupported").map((c) => c.field)).toEqual(["unknown:criteria", "unknown:yard"]);
+    expect(out.echo).toEqual({ mode: "rent", place: "Zilker" });
+    expect((r.content as { text: string }[])[0]!.text).toContain("Ignored, not search_homes fields: criteria; yard.");
+  });
+
   it("is idempotent", async () => {
     const a = await client.callTool({ name: "search_homes", arguments: DEMO_QUERY });
     const b = await client.callTool({ name: "search_homes", arguments: DEMO_QUERY });

@@ -173,6 +173,8 @@ const BANK: Case[] = [
     input: { mode: "buy", place: "Redwood City", property_types: ["condo", "townhouse"], max_price: 900_000, other_requests: ["fee simple, no leasehold"] },
     statuses: { property_types: "applied", "other_requests:fee simple, no leasehold": "unsupported" },
     matches: 0,
+    // No single drop helps; dropping the price cap and the property type together does.
+    relaxation: "max_price",
   },
   {
     n: 18,

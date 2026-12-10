@@ -339,11 +339,119 @@ describe("follow-ups on a narrow search (1 result, a filter to drop)", () => {
     await w.locator("[data-card]").first().waitFor();
     await expect(w.locator("[data-testid=follow-ups] button").allInnerTexts()).resolves.toEqual(["Show cheaper", "Drop the “2+ beds” filter"]);
     await expect(w.locator("[data-kind=compare-top]").count()).resolves.toBe(0);
-    await w.locator("[data-kind=drop]").click();
-    await expect.poll(async () => (await hostCalls(p)).find((c) => c.type === "message")?.text).toBe(
-      `Search again in ${out.place_label} without the “2+ beds” filter and keep everything else. That should add ${out.relaxation!.adds} home${out.relaxation!.adds === 1 ? "" : "s"}.`,
-    );
     await p.screenshot({ path: new URL("results-narrow-900.png", SCREENS).pathname, fullPage: true });
+    // The drop re-runs the search over tools/call with the filter removed, and the new results replace the list.
+    await w.locator("[data-kind=drop]").click();
+    await expect.poll(async () => (await hostCalls(p)).filter((c) => c.type === "callTool")).toEqual([
+      { type: "callTool", name: "search_homes", args: { mode: "rent", place: "Zilker", max_price: 2200, must_have: ["garage"] } },
+    ]);
+    await expect.poll(() => w.locator("[data-card]").count()).toBe(1 + out.relaxation!.adds);
+    expect(await messages(p)).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+});
+
+describe("near misses instead of a dead end", () => {
+  const SAN_MATEO = { mode: "buy", place: "San Mateo", max_price: 1_600_000, beds_min: 3, commute: [{ to: "Stanford", max_minutes: 25 }] };
+  const PALO_ALTO = { mode: "buy", place: "Palo Alto", max_price: 2_000_000 };
+  let sanMateo: Harness;
+  let paloAlto: Harness;
+  beforeAll(async () => {
+    [sanMateo, paloAlto] = await Promise.all([startHarness({ query: SAN_MATEO }), startHarness({ query: PALO_ALTO })]);
+  });
+  afterAll(async () => {
+    await sanMateo?.close();
+    await paloAlto?.close();
+  });
+
+  async function open(h: Harness, width = 900, path = ""): Promise<{ p: Page; w: FrameLocator | Page }> {
+    const p = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: width <= 480 ? 2 : 1 });
+    trackErrors(p);
+    await p.goto(h.url + path);
+    const w = path ? p : p.frameLocator("#widget");
+    await w.locator("[data-testid=near-misses]").waitFor();
+    return { p, w };
+  }
+
+  it("shows 'Close, but not a match' in place of the empty state, each miss as a chip, apart from match cards", async () => {
+    const out = sanMateo.toolResult.structuredContent as SearchOutput;
+    const { p, w } = await open(sanMateo);
+    await expect(w.locator(".sub").first().innerText()).resolves.toMatch(/^0 matches/);
+    await expect(w.locator("[data-card]").count()).resolves.toBe(0);
+    const section = w.locator("[data-testid=near-misses]");
+    await expect(section.locator("h2").innerText()).resolves.toBe("Close, but not a match");
+    const cards = section.locator("[data-near]");
+    await expect(cards.count()).resolves.toBe(out.near_misses.length);
+    await expect(cards.first().locator("[data-testid=miss-chips] .mchip").allInnerTexts()).resolves.toEqual([
+      "✗ 2 bd (you asked 3+)",
+      "✗ ~50 min to Stanford (limit 25)",
+    ]);
+    // Not a match: dashed border, no Compare box, and miss chips styled apart from met chips.
+    await expect(cards.first().evaluate((el) => getComputedStyle(el).borderTopStyle)).resolves.toBe("dashed");
+    await expect(section.locator("input[data-pick]").count()).resolves.toBe(0);
+    await expect(w.locator(".mchip.miss").first().evaluate((el) => getComputedStyle(el).color)).resolves.not.toBe("rgb(26, 127, 55)");
+    await expect(w.locator("[data-testid=relaxation]").innerText()).resolves.toBe("Dropping “3+ beds” and “25 min or less to Stanford University” adds 2 homes.");
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+
+  it("re-runs the search without both filters over tools/call when the two-filter drop is tapped", async () => {
+    const out = sanMateo.toolResult.structuredContent as SearchOutput;
+    const { p, w } = await open(sanMateo);
+    await expect(w.locator("[data-testid=follow-ups] button").allInnerTexts()).resolves.toEqual(["Drop 3+ beds and the Stanford limit"]);
+    await w.locator("[data-kind=drop]").click();
+    await expect.poll(async () => (await hostCalls(p)).filter((c) => c.type === "callTool")).toEqual([
+      { type: "callTool", name: "search_homes", args: { mode: "buy", place: "San Mateo", max_price: 1_600_000 } },
+    ]);
+    await expect.poll(() => w.locator("[data-card]").count()).toBe(out.relaxation!.adds);
+    expect((await hostCalls(p)).filter((c) => c.type === "modelContext").at(-1)?.structuredContent).toEqual({ search: out.relaxation!.args });
+    expect(await messages(p)).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+
+  it("offers the nearby area that has matches and re-runs the search there", async () => {
+    const { p, w } = await open(paloAlto);
+    await expect(w.locator("[data-testid=nearby]").innerText()).resolves.toBe("Menlo Park, CA has 2 that fit the same search.");
+    await expect(w.locator("[data-testid=follow-ups] button").allInnerTexts()).resolves.toEqual(["Drop the “Price up to $2,000,000” filter", "Search Menlo Park (2 fit)"]);
+    await w.locator("[data-kind=nearby]").click();
+    await expect.poll(async () => (await hostCalls(p)).filter((c) => c.type === "callTool")).toEqual([
+      { type: "callTool", name: "search_homes", args: { mode: "buy", place: "Menlo Park", max_price: 2_000_000 } },
+    ]);
+    await expect.poll(() => w.locator("[data-card]").count()).toBe(2);
+    await expect(w.locator(".head h1").innerText()).resolves.toBe("Menlo Park, CA");
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+
+  it("sends the suggestion as a chat message when the host can't call tools", async () => {
+    const { p, w } = await open(paloAlto, 900, "legacy");
+    await p.evaluate(() => delete (window as unknown as { openai: { callTool?: unknown } }).openai.callTool);
+    await w.locator("[data-kind=nearby]").click();
+    await w.locator("[data-kind=drop]").click();
+    expect((await messages(p)).map((m) => m.text)).toEqual([
+      "Search Menlo Park, CA instead, same criteria otherwise. It has 2 homes that fit.",
+      "Search again in Palo Alto, CA without the “Price up to $2,000,000” filter and keep everything else. That should add 3 homes.",
+    ]);
+    expect((await hostCalls(p)).filter((c) => c.type === "callTool")).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+
+  it("is readable at 400 px: one column, no sideways scroll, 44 px buttons", async () => {
+    const { p, w } = await open(sanMateo, 400);
+    const xs = await w.locator("[data-near]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().x));
+    expect(new Set(xs).size).toBe(1);
+    await expect(w.locator("body").evaluate((b) => b.scrollWidth <= window.innerWidth)).resolves.toBe(true);
+    const overflow = await w.locator("[data-near] *").evaluateAll((els) =>
+      els.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map((e) => e.className + ": " + (e.textContent ?? "").slice(0, 40)),
+    );
+    expect(overflow).toEqual([]);
+    for (const h of await w.locator("[data-testid=follow-ups] button, [data-near] button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) {
+      expect(h).toBeGreaterThanOrEqual(44);
+    }
+    await p.screenshot({ path: new URL("near-misses-400.png", SCREENS).pathname, fullPage: true });
     expect(consoleErrors).toEqual([]);
     await p.close();
   });

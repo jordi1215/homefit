@@ -11,7 +11,7 @@ import {
   detailOutputShape,
   monthlyInputShape,
   monthlyOutputShape,
-  searchInputShape,
+  searchToolInputSchema,
   searchOutputShape,
 } from "../core/schemas.js";
 import type { CompareOutput } from "../core/schemas.js";
@@ -111,7 +111,7 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
         "Covers Austin TX and the SF Peninsula with DEMO DATA (synthetic listings). Say so when you present results.",
         "After it returns, reply in about two sentences: what was applied, what could not be checked, and the suggested relaxation if any. The widget shows the cards, so do not list them.",
       ].join(" "),
-      inputSchema: searchInputShape,
+      inputSchema: searchToolInputSchema,
       outputSchema: searchOutputShape,
       annotations: { title: "Search homes", ...READ_ONLY },
       _meta: widgetMeta("Searching homes…", "Homes found"),

@@ -12,7 +12,7 @@
  */
 import { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { CompareOutput, DetailOutput, HomeCard, MatchChip, SearchOutput } from "../core/schemas.js";
+import type { CompareOutput, DetailOutput, HomeCard, MatchChip, SearchInput, SearchOutput } from "../core/schemas.js";
 import { notStatedWatch, SQFT_NOT_STATED, type Tag } from "../types.js";
 
 type Output = SearchOutput | DetailOutput | CompareOutput;
@@ -157,6 +157,20 @@ function compare(o: SearchOutput, homes: HomeCard[], fallback: string): void {
   void callTool("compare_homes", { ids: homes.map((x) => x.id), criteria: o.echo });
 }
 
+/**
+ * Re-runs search_homes with changed criteria (a dropped filter, a nearby area)
+ * and tells the model the search changed. A host that can't call tools gets
+ * the request as a chat message instead.
+ */
+function research(args: SearchInput, fallback: string): void {
+  if (!host.canCallTools()) {
+    host.sendMessage(fallback);
+    return;
+  }
+  host.setContext("The user re-ran the search from the HomeFit widget: " + fallback, { search: args });
+  void callTool("search_homes", args);
+}
+
 /* ---------- formatting ---------- */
 
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -202,16 +216,26 @@ function renderResults(o: SearchOutput): string {
   const note = state.openNote != null ? o.criteria[state.openNote] : undefined;
   if (note) h += '<div class="note" data-testid="chip-note"><b>' + esc(note.status) + ".</b> " + esc(note.note ?? "Applied as a filter.") + "</div>";
   if (o.relaxation) {
+    const r = o.relaxation;
     h +=
       '<div class="relax" data-testid="relaxation">Dropping “' +
-      esc(o.relaxation.drop) +
-      "” adds " +
-      o.relaxation.adds +
+      esc(r.drop) +
+      "”" +
+      (r.also ? " and “" + esc(r.also.drop) + "”" : "") +
+      " adds " +
+      r.adds +
       " home" +
-      (o.relaxation.adds === 1 ? "" : "s") +
+      (r.adds === 1 ? "" : "s") +
       ".</div>";
   }
-  if (!o.homes.length) h += '<div class="empty">No homes match all of that.' + (o.relaxation ? "" : " Try a wider area or a higher budget.") + "</div>";
+  if (o.nearby) {
+    h += '<div class="relax" data-testid="nearby">' + esc(o.nearby.label) + " has " + o.nearby.matches + " that fit" + (o.nearby.matches === 1 ? "s" : "") + " the same search.</div>";
+  }
+  const misses = o.near_misses ?? [];
+  if (!o.homes.length) {
+    const hint = o.relaxation || o.nearby || misses.length ? "" : " Try a wider area or a higher budget.";
+    h += '<div class="empty">No homes match all of that.' + hint + "</div>";
+  }
   h += '<div class="layout"><div class="cards" data-testid="cards">';
   for (const [i, home] of o.homes.entries()) {
     const picked = state.selected.includes(home.id);
@@ -233,12 +257,15 @@ function renderResults(o: SearchOutput): string {
   h += "</div>";
   if (fs) h += '<div class="map" data-testid="map">' + mapSvg(o.homes) + "</div>";
   h += "</div>";
+  if (misses.length) h += nearMissSection(o);
   const next = followUps(o);
   if (next.length) {
     h += '<div class="next" data-testid="follow-ups">';
     next.forEach((f, i) => (h += '<button data-follow="' + i + '" data-kind="' + f.kind + '">' + esc(f.label) + "</button>"));
     h += "</div>";
   }
+  // No matches: nothing to compare, page through or map, so no bar.
+  if (!o.homes.length) return h;
   h +=
     '<div class="bar">' +
     '<button class="primary" data-act="compare"' + (state.selected.length < 2 ? " disabled" : "") + ">Compare selected (" + state.selected.length + ")</button>" +
@@ -246,6 +273,34 @@ function renderResults(o: SearchOutput): string {
     (fs ? "" : '<button data-act="fullscreen">Map view</button>') +
     "</div>";
   return h;
+}
+
+/**
+ * Homes that miss one or two criteria. Never matches: a dashed card with no
+ * Compare box, and each miss as a chip with the numbers.
+ */
+function nearMissSection(o: SearchOutput): string {
+  let h =
+    '<section class="nearmiss" data-testid="near-misses" aria-labelledby="nm-title">' +
+    '<h2 id="nm-title">Close, but not a match</h2>' +
+    '<div class="sub">These miss part of what you asked, so they are not counted above.</div>' +
+    '<div class="cards">';
+  for (const home of o.near_misses) {
+    h +=
+      '<article class="card near" data-near="' + esc(home.id) + '">' +
+      '<div class="tile" aria-hidden="true">' + esc(home.propertyType) + "</div><div>" +
+      '<div class="price">' + esc(priceText(home)) + "</div>" +
+      '<div class="facts">' + esc(bedsText(home)) + "</div>" +
+      '<div class="facts">' + esc(home.address) + " · " + esc(home.neighborhood) + "</div>" +
+      '<ul class="mchips" data-testid="miss-chips" aria-label="What it misses">' +
+      home.misses.map((m) => '<li><span class="mchip miss" data-field="' + esc(m.field) + '">✗ ' + esc(m.label) + "</span></li>").join("") +
+      "</ul>" +
+      '<div class="meta">' + home.daysOnMarket + " days on market · seen " + esc(seen(home.lastSeenDate)) + " · " + esc(o.data.label) + "</div>" +
+      "</div>" +
+      '<div class="actions"><button data-view="' + esc(home.id) + '">View</button></div>' +
+      "</article>";
+  }
+  return h + "</div></section>";
 }
 
 /** The "why it matched" chips the server picked for this home. Chips with a follow-up are buttons. */
@@ -356,7 +411,15 @@ function chipTap(o: SearchOutput, home: HomeCard, c: MatchChip): ChipTap | undef
   return undefined;
 }
 
-type FollowUp = { kind: "cheaper" | "drop" | "compare-top"; label: string; message: string };
+type FollowUp = { kind: "cheaper" | "drop" | "nearby" | "compare-top"; label: string; message: string; args?: SearchInput };
+
+/** A short name for a criterion on a button: "the Stanford limit", "the price cap", else its receipt text. */
+function shortDrop(o: SearchOutput, field: string, label: string): string {
+  if (field.startsWith("commute:")) return "the " + field.slice("commute:".length) + " limit";
+  if (field === "max_price") return o.echo.mode === "rent" ? "the rent cap" : "the price cap";
+  if (field === "max_monthly_cost") return "the monthly cap";
+  return label;
+}
 
 const roundDown = (n: number, step: number) => Math.max(step, Math.floor(n / step) * step);
 const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…");
@@ -364,7 +427,6 @@ const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).tr
 /** One-tap next steps, built from the search that produced these results. Only the ones that apply. */
 function followUps(o: SearchOutput): FollowUp[] {
   const out: FollowUp[] = [];
-  if (!o.homes.length && !o.relaxation) return out;
   const rent = o.echo.mode === "rent";
   const where = " in " + o.place_label;
 
@@ -387,11 +449,31 @@ function followUps(o: SearchOutput): FollowUp[] {
 
   if (o.relaxation) {
     const r = o.relaxation;
+    const adds = " That should add " + r.adds + " home" + (r.adds === 1 ? "" : "s") + ".";
+    out.push(
+      r.also
+        ? {
+            kind: "drop",
+            label: "Drop " + clip(shortDrop(o, r.field, r.drop), 22) + " and " + clip(shortDrop(o, r.also.field, r.also.drop), 22),
+            message: "Search again" + where + " without the “" + r.drop + "” and “" + r.also.drop + "” filters and keep everything else." + adds,
+            args: r.args,
+          }
+        : {
+            kind: "drop",
+            label: "Drop the “" + clip(r.drop, 22) + "” filter",
+            message: "Search again" + where + " without the “" + r.drop + "” filter and keep everything else." + adds,
+            args: r.args,
+          },
+    );
+  }
+
+  if (o.nearby) {
+    const n = o.nearby;
     out.push({
-      kind: "drop",
-      label: "Drop the “" + clip(r.drop, 22) + "” filter",
-      message:
-        "Search again" + where + " without the “" + r.drop + "” filter and keep everything else. That should add " + r.adds + " home" + (r.adds === 1 ? "" : "s") + ".",
+      kind: "nearby",
+      label: "Search " + n.place + " (" + n.matches + " fit" + (n.matches === 1 ? "s" : "") + ")",
+      message: "Search " + n.label + " instead, same criteria otherwise. It has " + n.matches + " home" + (n.matches === 1 ? "" : "s") + " that fit.",
+      args: n.args,
     });
   }
 
@@ -630,7 +712,7 @@ root.addEventListener("click", (e) => {
   }
   const viewId = t.getAttribute("data-view");
   if (viewId) {
-    const home = state.results?.homes.find((x) => x.id === viewId);
+    const home = state.results?.homes.find((x) => x.id === viewId) ?? state.results?.near_misses?.find((x) => x.id === viewId);
     if (home) host.setOpenHome(home);
     void callTool("get_home", { id: viewId });
     return;
@@ -654,6 +736,7 @@ root.addEventListener("click", (e) => {
   if (follow !== null && o?.view === "results") {
     const f = followUps(o)[Number(follow)];
     if (f?.kind === "compare-top") compare(o, o.homes.slice(0, 3), f.message);
+    else if (f?.args) research(f.args, f.message);
     else if (f) host.sendMessage(f.message);
     return;
   }

@@ -46,6 +46,21 @@ export const searchInputShape = {
 };
 export const searchInputSchema = z.object(searchInputShape);
 export type SearchInput = z.infer<typeof searchInputSchema>;
+/**
+ * What search_homes parses its arguments with. Unknown keys pass through so the
+ * search can report them in the receipt as unsupported; nothing is dropped silently.
+ */
+export const searchToolInputSchema = searchInputSchema.passthrough();
+
+/** Top-level argument keys search_homes has no field for, in the order given. */
+export function unknownSearchKeys(args: object): string[] {
+  return Object.keys(args).filter((k) => !Object.hasOwn(searchInputShape, k));
+}
+
+/** Only the known search fields, so an echo or a suggested re-run carries no unknown keys. */
+export function knownSearchInput(args: SearchInput): SearchInput {
+  return Object.fromEntries(Object.entries(args).filter(([k]) => Object.hasOwn(searchInputShape, k))) as SearchInput;
+}
 
 export const criterionSchema = z.object({
   field: z.string(),
@@ -94,6 +109,12 @@ export const homeCardSchema = z.object({
 });
 export type HomeCard = z.infer<typeof homeCardSchema>;
 
+export const nearMissSchema = z.object({
+  field: z.string().describe("The criterion field this home fails, as in `criteria`."),
+  label: z.string().describe('By how much, e.g. "2 bd (you asked 3+)", "$1.18M, $80K over", "~28 min to Stanford (limit 25)".'),
+});
+export type NearMiss = z.infer<typeof nearMissSchema>;
+
 export const dataInfoSchema = z.object({ kind: z.enum(["demo", "rentcast"]), asOf: z.string(), label: z.string() });
 
 export const searchOutputShape = {
@@ -103,7 +124,29 @@ export const searchOutputShape = {
   homes: z.array(homeCardSchema),
   total_matches: z.number(),
   hidden_stale: z.number(),
-  relaxation: z.object({ drop: z.string(), field: z.string(), adds: z.number() }).optional(),
+  relaxation: z
+    .object({
+      drop: z.string().describe("The criterion to drop, as its receipt line says it."),
+      field: z.string(),
+      also: z.object({ drop: z.string(), field: z.string() }).optional().describe("A second criterion to drop with it, when no single drop adds a home."),
+      adds: z.number().describe("Matches this adds."),
+      args: searchInputSchema.describe("The search with the criteria dropped, ready to re-run."),
+    })
+    .optional()
+    .describe("Only when fewer than 3 match: the drop (one criterion, else a pair) that adds the most homes."),
+  nearby: z
+    .object({
+      place: z.string().describe("The nearby covered area, as a place argument."),
+      label: z.string(),
+      matches: z.number().describe("Homes there that pass every criterion."),
+      args: searchInputSchema.describe("The same search in that area, ready to re-run."),
+    })
+    .optional()
+    .describe("Only when fewer than 3 match: the nearest covered area where the same search has more matches."),
+  near_misses: z
+    .array(homeCardSchema.extend({ misses: z.array(nearMissSchema).min(1) }))
+    .max(3)
+    .describe("Only when fewer than 3 match: up to 3 homes that fail the fewest criteria, closest first. NOT matches: not in `homes` or `total_matches`."),
   data: dataInfoSchema,
   echo: searchInputSchema,
 };
