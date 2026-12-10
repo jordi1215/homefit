@@ -25,7 +25,11 @@ export const searchInputShape = {
   must_have: z
     .array(tagSchema)
     .optional()
-    .describe("Hard requirements. Homes that confirm 'no' are excluded; homes that do not say stay in, marked 'not stated'."),
+    .describe("Hard requirements. Homes that confirm 'no' are excluded; homes that do not say stay in, marked 'not stated', unless must_have_strict is true."),
+  must_have_strict: z
+    .boolean()
+    .optional()
+    .describe("Default false. When true, homes whose listing doesn't state a must_have or pets feature are excluded too: only homes that confirm it."),
   nice_to_have: z.array(tagSchema).optional().describe("Soft wishes. They change the ranking only."),
   pets: z.array(z.enum(["dog", "cat"])).optional().describe("Pets the renter has. Rentals that confirm no pets are excluded."),
   commute: z

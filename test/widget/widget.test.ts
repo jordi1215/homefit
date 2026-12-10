@@ -129,15 +129,40 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     expect(await messages()).toEqual([]);
   });
 
-  it("asks about the home when a 'not stated' chip is tapped", async () => {
+  it("re-runs the search confirmed-only over tools/call when a 'not stated' pet chip is tapped", async () => {
     // Card 1 (1030 Sunrise Rd) doesn't say whether dogs are allowed.
     const chip = chipButton(widget, 0, "pets:dog");
     await expect(chip.innerText()).resolves.toBe("dogs: not stated");
-    await expect(chip.getAttribute("aria-label")).resolves.toBe("dogs: not stated. Ask whether 1030 Sunrise Rd confirms it");
+    await expect(chip.getAttribute("aria-label")).resolves.toBe("dogs: not stated. Show only homes that confirm that dogs are allowed");
     await chip.click();
-    await expect.poll(async () => (await messages()).map((m) => [m.role, m.text])).toEqual([
-      ["user", "Does 1030 Sunrise Rd confirm that dogs are allowed? If not, only show homes that confirm it."],
+    const args = {
+      mode: "rent",
+      place: "Austin, TX",
+      max_price: 2600,
+      beds_min: 2,
+      pets: ["dog"],
+      must_have: ["in_unit_laundry"],
+      nice_to_have: ["fenced_yard"],
+      other_requests: ["safe neighborhood", "lots of natural light"],
+      must_have_strict: true,
+    };
+    await expect.poll(async () => (await hostCalls()).filter((c) => c.type === "callTool")).toEqual([{ type: "callTool", name: "search_homes", args }]);
+    await expect.poll(() => widget.locator("[data-testid=receipt]").innerText()).toContain("(confirmed only)");
+    await expect(widget.locator('.mchip.not_stated[data-field="pets:dog"]').count()).resolves.toBe(0);
+    await expect(widget.locator('.mchip.not_stated[data-field="must_have:in_unit_laundry"]').count()).resolves.toBe(0);
+    expect((await hostCalls()).filter((c) => c.type === "modelContext").at(-1)?.structuredContent).toEqual({ search: args });
+    expect(await messages()).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("re-runs the search confirmed-only when a 'not stated' must-have chip is tapped", async () => {
+    // Card 3 (2191 Bullard Dr #303) doesn't say whether it has in-unit laundry.
+    await chipButton(widget, 2, "must_have:in_unit_laundry").click();
+    const out = harness.toolResult.structuredContent as SearchOutput;
+    await expect.poll(async () => (await hostCalls()).filter((c) => c.type === "callTool")).toEqual([
+      { type: "callTool", name: "search_homes", args: { ...out.echo, must_have_strict: true } },
     ]);
+    expect(await messages()).toEqual([]);
   });
 
   it("tightens the price cap to 90% when the met price chip is tapped", async () => {
@@ -567,14 +592,21 @@ describe("legacy fallback (window.openai, no MCP Apps host)", () => {
     await p.close();
   });
 
-  it("sends a 'not stated' chip tap through window.openai.sendFollowUpMessage", async () => {
+  it("sends a 'not stated' chip tap as a chat message when the host can't call tools", async () => {
     const p = await browser.newPage({ viewport: { width: 900, height: 900 } });
     trackErrors(p);
     await p.goto(`${harness.url}legacy`);
     await p.locator("[data-card]").first().waitFor();
+    await p.evaluate(() => delete (window as unknown as { openai: { callTool?: unknown } }).openai.callTool);
+    // Re-render so the chip's label reflects a host without tools/call.
+    await p.locator("[data-chip]").first().click();
     // 2191 Bullard Dr #303 doesn't say whether it has in-unit laundry.
     await chipButton(p, 2, "must_have:in_unit_laundry").click();
+    await expect(chipButton(p, 2, "must_have:in_unit_laundry").getAttribute("aria-label")).resolves.toBe(
+      "laundry: not stated. Ask whether 2191 Bullard Dr #303 confirms it",
+    );
     expect((await messages(p)).map((m) => m.text)).toEqual(["Does 2191 Bullard Dr #303 confirm in-unit laundry? If not, only show homes that confirm it."]);
+    expect((await hostCalls(p)).filter((c) => c.type === "callTool")).toEqual([]);
     expect(consoleErrors).toEqual([]);
     await p.close();
   });

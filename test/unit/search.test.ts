@@ -47,6 +47,58 @@ describe("hard filters", () => {
     expect(o.homes[0]!.id).toBe("has"); // confirmed ranks above not stated
   });
 
+  describe("must_have_strict (confirmed only)", () => {
+    const homes = () => [listing("has", { has: ["garage"] }), listing("lacks", { lacks: ["garage"] }), listing("unknown")];
+
+    it("excludes a home whose listing doesn't state the must-have with strict on, keeps it with strict off", () => {
+      expect(ids(run({ must_have: ["garage"], must_have_strict: true }, homes()))).toEqual(["has"]);
+      expect(ids(run({ must_have: ["garage"], must_have_strict: false }, homes()))).toEqual(["has", "unknown"]);
+      expect(ids(run({ must_have: ["garage"] }, homes()))).toEqual(["has", "unknown"]);
+    });
+
+    it("applies to rental pets the same way", () => {
+      const pets = [listing("dogs", { has: ["dog_ok"] }), listing("silent")];
+      expect(ids(run({ pets: ["dog"], must_have_strict: true }, pets))).toEqual(["dogs"]);
+      expect(ids(run({ pets: ["dog"] }, pets))).toEqual(["dogs", "silent"]);
+    });
+
+    it("says confirmed only on the receipt and carries the flag in the echo", () => {
+      const o = run({ must_have: ["garage"], must_have_strict: true }, homes());
+      expect(o.criteria.find((c) => c.field === "must_have:garage")).toEqual({
+        field: "must_have:garage",
+        ask: "Garage (confirmed only)",
+        kind: "hard",
+        status: "applied",
+        note: "Confirmed only: homes that don't say are left out.",
+      });
+      expect(o.echo.must_have_strict).toBe(true);
+    });
+
+    it("counts an unstated tag as a near miss and offers dropping strict, with its args", () => {
+      const o = run({ must_have: ["garage"], must_have_strict: true }, homes());
+      expect(o.near_misses.map((h) => [h.id, h.misses])).toEqual([
+        ["lacks", [{ field: "must_have:garage", label: "Listing says no garage" }]],
+        ["unknown", [{ field: "must_have:garage", label: "Garage: not stated in the listing" }]],
+      ]);
+      // Dropping the garage adds both; dropping strict adds only the unstated one. Both are real drops.
+      expect(o.relaxation).toMatchObject({ field: "must_have:garage", adds: 2 });
+      const silent = run({ must_have: ["garage"], must_have_strict: true }, [listing("has", { has: ["garage"] }), listing("unknown")]);
+      expect(silent.relaxation).toEqual({
+        drop: "Confirmed only",
+        field: "must_have_strict",
+        also: undefined,
+        adds: 1,
+        args: { mode: "rent", place: "Zilker", must_have: ["garage"] },
+      });
+    });
+
+    it("marks strict as changing nothing when there is no tag to confirm", () => {
+      const o = run({ must_have_strict: true }, [listing("a")]);
+      expect(ids(o)).toEqual(["a"]);
+      expect(o.criteria.find((c) => c.field === "must_have_strict")?.status).toBe("unverified");
+    });
+  });
+
   it("maps pets to the rental's pet policy", () => {
     const o = run({ pets: ["dog"] }, [listing("dogs", { has: ["dog_ok"] }), listing("nodogs", { lacks: ["dog_ok"] })]);
     expect(ids(o)).toEqual(["dogs"]);
