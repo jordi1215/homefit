@@ -2,12 +2,16 @@
  * Protocol end to end: the real HTTP server on a random port, the real MCP
  * client from the SDK, Streamable HTTP in between.
  */
+import { readFileSync } from "node:fs";
+import { createServer as createHttpServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { compareOutputSchema, detailOutputSchema, searchOutputSchema } from "../../src/core/schemas.js";
 import { defaultSource } from "../../src/data/source.js";
 import { startServer } from "../../src/server/dev.js";
+import iconHandler from "../../api/icon.js";
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let client: Client;
@@ -32,6 +36,34 @@ beforeAll(async () => {
 afterAll(async () => {
   await client?.close();
   await server?.close();
+});
+
+describe("initialize", () => {
+  it("names the server and gives it an icon at a URL the Vercel deployment serves as a PNG", async () => {
+    const info = client.getServerVersion()!;
+    expect(info).toMatchObject({ name: "homefit", title: "HomeFit" });
+    expect(info.icons).toEqual([{ src: "https://homefit-theta.vercel.app/icon.png", mimeType: "image/png", sizes: ["128x128"] }]);
+
+    // vercel.json sends the icon's path to api/icon.ts.
+    const vercel = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")) as { rewrites: { source: string; destination: string }[] };
+    const path = new URL(info.icons![0]!.src).pathname;
+    expect(vercel.rewrites).toContainEqual({ source: path, destination: "/api/icon" });
+
+    const http = createHttpServer(iconHandler);
+    await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
+    try {
+      const res = await fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}${path}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("image/png");
+      const png = Buffer.from(await res.arrayBuffer());
+      expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+      // IHDR width and height.
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([128, 128]);
+      expect(png.length).toBeLessThan(8 * 1024);
+    } finally {
+      await new Promise<void>((resolve) => http.close(() => resolve()));
+    }
+  });
 });
 
 describe("tools/list", () => {

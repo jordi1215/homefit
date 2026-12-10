@@ -93,7 +93,7 @@ describe("main path: turn 1 → Show cheaper → Compare top 3 → Tour-ready ch
     await widget.locator("[data-kind=compare-top]").click();
     await widget.locator("[data-testid=compare-homes]").waitFor();
     expect(await of(page, "callTool")).toEqual([{ type: "callTool", name: "compare_homes", args: { ids, criteria: { ...TURN_1, max_price: 2250 } } }]);
-    expect((await of(page, "modelContext")).at(-1)?.structuredContent).toEqual({ compare: ids });
+    await expect.poll(async () => (await of(page, "modelContext")).at(-1)?.structuredContent).toEqual({ compare: ids });
     const compared = compareOutputSchema.parse(
       (await harness.client.callTool({ name: "compare_homes", arguments: { ids, criteria: cheaper.echo } })).structuredContent,
     );
@@ -124,11 +124,17 @@ describe("strict branch: tap a 'yard: not stated' chip, Compare top 3, then Show
     await chip.click();
     const strict = { ...TURN_1, must_have_strict: true };
     await expect.poll(() => of(page, "callTool")).toEqual([{ type: "callTool", name: "search_homes", args: strict }]);
-    expect((await of(page, "modelContext")).at(-1)?.structuredContent).toEqual({ search: strict });
+    await expect.poll(async () => (await of(page, "modelContext")).at(-1)?.structuredContent).toMatchObject({ criteria: strict });
     expect(await of(page, "message")).toEqual([]);
     await expect.poll(() => widget.locator("[data-testid=receipt]").innerText()).toContain("(confirmed only)");
     const strictResult = searchOutputSchema.parse((await harness.client.callTool({ name: "search_homes", arguments: strict })).structuredContent);
     expect(strictResult.homes.length).toBeGreaterThanOrEqual(3);
+    // The model hears the strict result, not the turn-1 count it saw before the tap.
+    expect((await of(page, "modelContext")).at(-1)?.structuredContent).toEqual({
+      total_matches: strictResult.total_matches,
+      shown: strictResult.homes.map((h) => h.id),
+      criteria: strict,
+    });
     await expect(widget.locator("[data-card]").count()).resolves.toBe(strictResult.homes.length);
     await expect(widget.locator(".mchip.not_stated").count()).resolves.toBe(0);
     // Enough confirmed homes to compare, so no relaxation.
@@ -142,7 +148,7 @@ describe("strict branch: tap a 'yard: not stated' chip, Compare top 3, then Show
       { type: "callTool", name: "search_homes", args: strict },
       { type: "callTool", name: "compare_homes", args: { ids, criteria: strict } },
     ]);
-    expect((await of(page, "modelContext")).at(-1)?.structuredContent).toEqual({ compare: ids });
+    await expect.poll(async () => (await of(page, "modelContext")).at(-1)?.structuredContent).toEqual({ compare: ids });
     await expect(widget.locator("[data-compare]").evaluateAll((els) => els.map((e) => e.getAttribute("data-compare")))).resolves.toEqual(ids);
 
     // Turn 4: back to the strict results; "Show cheaper" sends the same message, and the model keeps strict on.

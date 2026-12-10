@@ -57,7 +57,21 @@ describe("San Mateo: buy under $1.6M, 3+ beds, 25 min to Stanford", () => {
       adds: 2,
       args: { mode: "buy", place: "San Mateo", max_price: 1_600_000 },
     });
-    expect(searchSummary(o)).toContain('Dropping "3+ beds" and "25 min or less to Stanford University" would add 2.');
+    expect(searchSummary(o)).toContain('No single change adds a home. Dropping "3+ beds" and "25 min or less to Stanford University" together would add 2.');
+  });
+
+  it("says each single change adds nothing, widening the area included, so no suggestion keeps both failed filters", () => {
+    expect(o.single_changes).toEqual({
+      drops: [
+        { drop: "Price up to $1,600,000", field: "max_price", adds: 0 },
+        { drop: "3+ beds", field: "beds_min", adds: 0 },
+        { drop: "25 min or less to Stanford University", field: "commute:Stanford", adds: 0 },
+      ],
+      wider_area_adds: 0,
+    });
+    expect(searchSummary(o)).toContain(
+      'One change at a time: dropping "Price up to $1,600,000" adds 0; dropping "3+ beds" adds 0; dropping "25 min or less to Stanford University" adds 0; searching covered areas within 15 km too adds 0.',
+    );
   });
 
   it("suggests no nearby area, because none within reach has a match for this ask", () => {

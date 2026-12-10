@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- pass 11: fixes from the first live ChatGPT run.
+  - **Why.** Jordi ran HomeFit in ChatGPT (free plan) on Dec 10. Search, chip tap, Show cheaper, compare, tour checklist and near misses all worked. Five rough edges remained.
+  - **Model context.** The widget posted `ui/update-model-context` before an in-widget re-run, so after the "yard: not stated" tap ChatGPT still quoted the old "9 matching, 6 displayed". Re-runs and compares now post once the result is back: the tool's text summary plus `{ total_matches, shown, criteria }` (or `{ compare }`). A failed call says it failed.
+  - **Icon.** `serverInfo` now has `title: "HomeFit"` and `icons` (SDK 1.32 `Implementation`), pointing at `/icon.png`, a 128 px original PNG served by `api/icon.ts` through a `vercel.json` rewrite (also `/favicon.ico`). `scripts/build-icon.ts` renders it.
+  - **Near misses.** When fewer than 3 match, `search_homes` returns `single_changes`: what dropping each criterion alone adds, and what adding the covered areas within 15 km adds. The text says it too. For San Mateo (buy, ≤ $1.6M, 3+ bd, ≤ 25 min to Stanford) every single change adds 0, widening the area included; only dropping beds and the Stanford limit together adds 2.
+  - **Follow-ups.** "Allow homes that don't say" now comes before "Show cheaper".
+  - **README.** The Live server section uses the Plugins → + → Add custom MCP server path; "Not done yet" records the ChatGPT run.
+  - **Tests.** `npm test`: 216 tests in 13 files pass (213 before), typecheck clean.
+
 - pass 10: confirmed-yard demo flow and gentler strict relaxation.
   - **Why.** Priority 7 in the pass queue, found in pass 9. Validate on main (210/210 tests, typecheck clean): only one Austin rental at or under $2,500 with 2+ bd stated a fenced yard (`atx-rent-033`), so search → "only show homes that confirm it" → "Compare top 3" hit one home and no Compare button. Pass 8 also left strict relaxation suggesting "drop Fenced yard" (+13) ahead of "allow homes that don't say" (+5), which is the step a house-hunter wants first.
   - **Data.** `scripts/generate-demo-data.ts` adds three Austin-area rentals whose listing states a fenced yard, after the seeded loop so the first 120 listings stay the same (123 total): 204 Justin Ln, Crestview ($1,650, 2 bd townhouse); 3278 Pfennig Ln, Pflugerville ($1,775, 2 bd house); 4508 Gattis School Rd, Round Rock ($2,300, 3 bd house).

@@ -9,10 +9,20 @@
 import { mkdirSync } from "node:fs";
 import { chromium, type Browser, type FrameLocator, type Page } from "playwright";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { compareOutputSchema, type SearchOutput } from "../../src/core/schemas.js";
+import { compareOutputSchema, searchOutputSchema, type SearchOutput } from "../../src/core/schemas.js";
 import { startHarness, type Harness } from "../../harness/server.js";
 
-type HostCall = { type: string; name?: string; args?: Record<string, unknown>; text?: string; role?: string; mode?: string; structuredContent?: unknown; state?: unknown };
+type HostCall = {
+  type: string;
+  name?: string;
+  args?: Record<string, unknown>;
+  text?: string;
+  role?: string;
+  mode?: string;
+  content?: { type: string; text: string }[];
+  structuredContent?: unknown;
+  state?: unknown;
+};
 
 let harness: Harness;
 let browser: Browser;
@@ -125,7 +135,9 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     await widget.locator("[data-testid=compare-homes]").waitFor();
     const calls = await hostCalls();
     expect(calls.filter((c) => c.type === "callTool")).toEqual([{ type: "callTool", name: "compare_homes", args: { ids, criteria: out.echo } }]);
-    expect(calls.filter((c) => c.type === "modelContext").at(-1)?.structuredContent).toEqual({ compare: ids });
+    await expect.poll(async () => (await hostCalls()).filter((c) => c.type === "modelContext").at(-1)?.structuredContent).toEqual({ compare: ids });
+    const ctx = (await hostCalls()).filter((c) => c.type === "modelContext").at(-1);
+    expect(ctx?.content?.[0]?.text).toMatch(/^The user compared .* in the HomeFit widget\. The widget now shows:\nComparing 3 homes/);
     expect(await messages()).toEqual([]);
   });
 
@@ -150,9 +162,38 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     await expect.poll(() => widget.locator("[data-testid=receipt]").innerText()).toContain("(confirmed only)");
     await expect(widget.locator('.mchip.not_stated[data-field="pets:dog"]').count()).resolves.toBe(0);
     await expect(widget.locator('.mchip.not_stated[data-field="must_have:in_unit_laundry"]').count()).resolves.toBe(0);
-    expect((await hostCalls()).filter((c) => c.type === "modelContext").at(-1)?.structuredContent).toEqual({ search: args });
+    // After the re-run returns, the model gets the new result, not the old one.
+    const res = await harness.client.callTool({ name: "search_homes", arguments: args });
+    const fresh = { text: (res.content as { text: string }[])[0]!.text, out: searchOutputSchema.parse(res.structuredContent) };
+    const context = await hostCalls().then((calls) => calls.filter((c) => c.type === "modelContext"));
+    expect(context).toHaveLength(1);
+    expect(context[0]).toEqual({
+      type: "modelContext",
+      content: [
+        {
+          type: "text",
+          text:
+            "The user re-ran the search from the HomeFit widget: show only homes whose listing confirms that dogs are allowed.\nThe widget now shows this result, replacing the earlier one:\n" +
+            fresh.text,
+        },
+      ],
+      structuredContent: { total_matches: fresh.out.total_matches, shown: fresh.out.homes.map((h) => h.id), criteria: args },
+    });
+    expect(fresh.out.total_matches).not.toBe((harness.toolResult.structuredContent as SearchOutput).total_matches);
     expect(await messages()).toEqual([]);
     expect(consoleErrors).toEqual([]);
+  });
+
+  it("tells the model a re-run failed and keeps the old results on screen", async () => {
+    await page.route("**/call", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ isError: true, content: [{ type: "text", text: "Listing data is unavailable." }] }) }),
+    );
+    await chipButton(widget, 1, "pets:dog").click();
+    await expect.poll(async () => (await hostCalls()).filter((c) => c.type === "modelContext")).toHaveLength(1);
+    const [ctx] = (await hostCalls()).filter((c) => c.type === "modelContext");
+    expect(ctx?.content?.[0]?.text).toMatch(/: show only homes .*It failed: Listing data is unavailable\. The widget still shows the previous results\.$/);
+    expect(ctx!.structuredContent).toMatchObject({ failed: true });
+    await expect(widget.locator("[data-card]").count()).resolves.toBe(6);
   });
 
   it("re-runs the search confirmed-only when a 'not stated' must-have chip is tapped", async () => {
@@ -394,7 +435,7 @@ describe("follow-ups on a narrow confirmed-only search", () => {
     await p.goto(narrow.url);
     const w = p.frameLocator("#widget");
     await w.locator("[data-card]").first().waitFor();
-    await expect(w.locator("[data-kind=drop]").innerText()).resolves.toBe("Allow homes that don't say");
+    await expect(w.locator("[data-testid=follow-ups] button").allInnerTexts()).resolves.toEqual(["Allow homes that don't say", "Show cheaper", "Compare top 2"]);
     await expect(w.locator("[data-testid=relaxation]").innerText()).resolves.toBe(`Allowing homes that don't say adds ${out.relaxation!.adds} homes.`);
     await w.locator("[data-kind=drop]").click();
     const { must_have_strict: _, ...loose } = query;
@@ -457,7 +498,9 @@ describe("near misses instead of a dead end", () => {
       { type: "callTool", name: "search_homes", args: { mode: "buy", place: "San Mateo", max_price: 1_600_000 } },
     ]);
     await expect.poll(() => w.locator("[data-card]").count()).toBe(out.relaxation!.adds);
-    expect((await hostCalls(p)).filter((c) => c.type === "modelContext").at(-1)?.structuredContent).toEqual({ search: out.relaxation!.args });
+    await expect
+      .poll(async () => (await hostCalls(p)).filter((c) => c.type === "modelContext").at(-1)?.structuredContent)
+      .toEqual({ total_matches: out.relaxation!.adds, shown: expect.any(Array), criteria: out.relaxation!.args });
     expect(await messages(p)).toEqual([]);
     expect(consoleErrors).toEqual([]);
     await p.close();

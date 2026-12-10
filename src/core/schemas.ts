@@ -151,6 +151,18 @@ export const searchOutputShape = {
     .array(homeCardSchema.extend({ misses: z.array(nearMissSchema).min(1) }))
     .max(3)
     .describe("Only when fewer than 3 match: up to 3 homes that fail the fewest criteria, closest first. NOT matches: not in `homes` or `total_matches`."),
+  single_changes: z
+    .object({
+      drops: z
+        .array(z.object({ drop: z.string(), field: z.string(), adds: z.number() }))
+        .describe("Each criterion dropped on its own, in receipt order, and the matches that alone adds. 0 means that drop alone adds nothing."),
+      wider_area_adds: z
+        .number()
+        .optional()
+        .describe("Matches added by also searching the covered areas nearby, every criterion kept. 0 means widening the area alone adds nothing."),
+    })
+    .optional()
+    .describe("Only when fewer than 3 match: what each single change adds, so a suggestion never keeps the filters that block every home."),
   data: dataInfoSchema,
   echo: searchInputSchema,
 };
