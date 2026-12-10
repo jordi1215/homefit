@@ -10,6 +10,8 @@
   - **Follow-ups.** "Allow homes that don't say" now comes before "Show cheaper".
   - **README.** The Live server section uses the Plugins → + → Add custom MCP server path; "Not done yet" records the ChatGPT run.
   - **Tests.** `npm test`: 216 tests in 13 files pass (213 before), typecheck clean.
+  - **Review and deploy.** Claude Code (claude.ai/code, Opus; `/pstack:poteto-mode` loaded for real this time) built it as PR #17; re-ran tests locally (216/216, typecheck clean), read the search/widget/server diff, merged as `5f3996c`. Redeployed to Vercel production (`dpl_3oNKMHEhWiKZ6zTN5DpU1rYxPrzB`). Live checks: `/icon.png` returns a 3.6 KB PNG and `/favicon.ico` 200; `initialize` returns `serverInfo.icons`; the San Mateo search over Inspector CLI prints the one-change-at-a-time line and `single_changes`. The logo in ChatGPT itself is not rechecked yet.
+  - **Found.** The San Mateo near misses say "~50 min to Stanford" from San Mateo, which is about a 20-25 min drive; the commute estimate looks too slow for that corridor and a Bay Area house-hunter would notice.
 
 - pass 10: confirmed-yard demo flow and gentler strict relaxation.
   - **Why.** Priority 7 in the pass queue, found in pass 9. Validate on main (210/210 tests, typecheck clean): only one Austin rental at or under $2,500 with 2+ bd stated a fenced yard (`atx-rent-033`), so search → "only show homes that confirm it" → "Compare top 3" hit one home and no Compare button. Pass 8 also left strict relaxation suggesting "drop Fenced yard" (+13) ahead of "allow homes that don't say" (+5), which is the step a house-hunter wants first.
