@@ -1,6 +1,6 @@
 import { findAnchor, haversineKm, type Anchor } from "../data/places.js";
 import { defaultSource, type ListingSource } from "../data/source.js";
-import { TAG_LABELS, TAG_SHORT, type Listing, type Tag } from "../types.js";
+import { notStatedWatch, SQFT_NOT_STATED, TAG_LABELS, TAG_SHORT, type Listing, type Tag } from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import { resolvePlace } from "./place.js";
 import { classifyRequest } from "./requests.js";
@@ -301,7 +301,7 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
   for (const { tag } of p.required) {
     const st = tagState(l, tag);
     if (st === "yes") why.push(`${TAG_LABELS[tag]} (listed)`);
-    else watch.push(`${TAG_LABELS[tag]}: not stated in the listing`);
+    else watch.push(notStatedWatch(tag));
   }
   for (const tag of input.nice_to_have ?? []) {
     const st = tagState(l, tag);
@@ -325,7 +325,7 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
     else if (input.avoid_flood_zone) why.push(`Flood zone ${zone}, minimal risk (demo flood table, not a FEMA check)`);
   }
 
-  if (input.sqft_min !== undefined && l.sqft === undefined) watch.push("Square footage not stated");
+  if (input.sqft_min !== undefined && l.sqft === undefined) watch.push(SQFT_NOT_STATED);
   if (l.mode === "buy" && (l.hoaMonthly ?? 0) >= 250) watch.push(`HOA ${usd(l.hoaMonthly!)}/mo`);
   if (l.daysOnMarket > 60) watch.push(`On the market ${l.daysOnMarket} days: ask why`);
   if (l.daysOnMarket <= 7) why.push(`New: listed ${l.daysOnMarket} day${l.daysOnMarket === 1 ? "" : "s"} ago`);

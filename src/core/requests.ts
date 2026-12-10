@@ -8,8 +8,12 @@
  */
 import { TAG_LABELS, type Tag } from "../types.js";
 
+/**
+ * Offers only filters search_homes has (avoid_flood_zone, commute, must_have)
+ * and claims none of them ran: the declined ask applies nothing in their place.
+ */
 export const DECLINE_COPY =
-  "I don't filter on who lives nearby. I can filter on what's checkable, like flood zone, distance to a park or school, or walkable errands. Searching with those now.";
+  "I don't filter on who lives nearby. I can check flood zone, drive time to a place you name, or features like a fenced yard. Want me to add any of those?";
 
 const PEOPLE = "(?:neighbou?rhoods?|areas?|community|communities|people|families|folks|residents|neighbou?rs|crowd|population)";
 const GROUPS =
