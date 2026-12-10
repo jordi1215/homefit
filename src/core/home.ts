@@ -40,6 +40,7 @@ function baseCard(l: Listing): HomeCard {
     daysOnMarket: l.daysOnMarket,
     lastSeenDate: l.lastSeenDate,
     why_match: why,
+    matched: [],
     watch_out: watch,
     monthly: monthlyFor(l),
     flood: floodLabel(l),

@@ -188,7 +188,7 @@ function renderResults(o: SearchOutput): string {
       o.relaxation.adds +
       " home" +
       (o.relaxation.adds === 1 ? "" : "s") +
-      '. <button data-act="relax">Drop it</button></div>';
+      ".</div>";
   }
   if (!o.homes.length) h += '<div class="empty">No homes match all of that.' + (o.relaxation ? "" : " Try a wider area or a higher budget.") + "</div>";
   h += '<div class="layout"><div class="cards" data-testid="cards">';
@@ -200,7 +200,7 @@ function renderResults(o: SearchOutput): string {
       '<div class="price">' + esc(priceText(home)) + "</div>" +
       '<div class="facts">' + esc(bedsText(home)) + "</div>" +
       '<div class="facts">' + esc(home.address) + " · " + esc(home.neighborhood) + "</div>" +
-      (home.why_match[0] ? '<div class="why">' + esc(home.why_match[0]) + "</div>" : "") +
+      whyChips(home) +
       (home.watch_out[0] ? '<div class="watch" data-testid="watch-out">' + esc(home.watch_out[0]) + "</div>" : "") +
       '<div class="meta">' + home.daysOnMarket + " days on market · seen " + esc(seen(home.lastSeenDate)) + " · " + esc(o.data.label) + "</div>" +
       "</div>" +
@@ -211,14 +211,78 @@ function renderResults(o: SearchOutput): string {
   h += "</div>";
   if (fs) h += '<div class="map" data-testid="map">' + mapSvg(o.homes) + "</div>";
   h += "</div>";
+  const next = followUps(o);
+  if (next.length) {
+    h += '<div class="next" data-testid="follow-ups">';
+    next.forEach((f, i) => (h += '<button data-follow="' + i + '" data-kind="' + f.kind + '">' + esc(f.label) + "</button>"));
+    h += "</div>";
+  }
   h +=
     '<div class="bar">' +
     '<button class="primary" data-act="compare"' + (state.selected.length < 2 ? " disabled" : "") + ">Compare selected (" + state.selected.length + ")</button>" +
-    '<button data-act="cheaper">Show cheaper</button>' +
     '<button data-act="others">Show others</button>' +
     (fs ? "" : '<button data-act="fullscreen">Map view</button>') +
     "</div>";
   return h;
+}
+
+/** The "why it matched" chips the server picked for this home. */
+function whyChips(home: HomeCard): string {
+  // A result from a server older than the chips has none; show the first reason instead.
+  if (!home.matched?.length) return home.why_match[0] ? '<div class="why">' + esc(home.why_match[0]) + "</div>" : "";
+  let h = '<ul class="mchips" data-testid="why-chips" aria-label="Why it matched">';
+  for (const c of home.matched) {
+    const mark = c.status === "met" ? " ✓" : "";
+    h += '<li class="mchip ' + esc(c.status) + '" data-field="' + esc(c.field) + '">' + esc(c.label + mark) + "</li>";
+  }
+  return h + "</ul>";
+}
+
+type FollowUp = { kind: "cheaper" | "drop" | "compare-top"; label: string; message: string };
+
+const roundDown = (n: number, step: number) => Math.max(step, Math.floor(n / step) * step);
+const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…");
+
+/** One-tap next steps, built from the search that produced these results. Only the ones that apply. */
+function followUps(o: SearchOutput): FollowUp[] {
+  const out: FollowUp[] = [];
+  if (!o.homes.length && !o.relaxation) return out;
+  const rent = o.echo.mode === "rent";
+  const where = " in " + o.place_label;
+
+  if (o.homes.length) {
+    const step = rent ? 50 : 10_000;
+    const per = rent ? "/mo" : "";
+    const cap = o.echo.max_price ?? o.echo.max_monthly_cost;
+    const capName = o.echo.max_price !== undefined ? (rent ? "rent" : "price") : "monthly cost";
+    let message: string;
+    if (cap !== undefined) {
+      const lower = roundDown(cap * 0.9, o.echo.max_price !== undefined ? step : 50);
+      const unit = o.echo.max_price !== undefined ? per : "/mo";
+      message = "Show me cheaper homes" + where + ": same criteria, but " + capName + " up to " + usd(lower) + unit + " instead of " + usd(cap) + unit + ".";
+    } else {
+      const top = Math.max(...o.homes.map((x) => x.price));
+      message = "Show me cheaper homes" + where + ": same criteria, but " + (rent ? "rent" : "price") + " up to " + usd(roundDown(top * 0.9, step)) + per + ".";
+    }
+    out.push({ kind: "cheaper", label: "Show cheaper", message });
+  }
+
+  if (o.relaxation) {
+    const r = o.relaxation;
+    out.push({
+      kind: "drop",
+      label: "Drop the “" + clip(r.drop, 22) + "” filter",
+      message:
+        "Search again" + where + " without the “" + r.drop + "” filter and keep everything else. That should add " + r.adds + " home" + (r.adds === 1 ? "" : "s") + ".",
+    });
+  }
+
+  const n = Math.min(3, o.homes.length);
+  if (n >= 2) {
+    const top = o.homes.slice(0, n);
+    out.push({ kind: "compare-top", label: "Compare top " + n, message: "Compare the top " + n + " homes: " + top.map((x) => x.address + " (" + x.id + ")").join(", ") + "." });
+  }
+  return out;
 }
 
 /** Tile-free pin map: relative positions only, so it needs no external domains. */
@@ -229,19 +293,71 @@ function mapSvg(homes: HomeCard[]): string {
   const minLat = Math.min(...lats), maxLat = Math.max(...lats);
   const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
   const spanLat = Math.max(maxLat - minLat, 0.01), spanLng = Math.max(maxLng - minLng, 0.01);
+  const pins = placePins(
+    homes.map((home) => {
+      const label = shortPrice(home);
+      return {
+        home,
+        label,
+        w: 8 + label.length * 7,
+        x: pad + ((home.lng - minLng) / spanLng) * (W - 2 * pad),
+        y: pad + ((maxLat - home.lat) / spanLat) * (H - 2 * pad),
+      };
+    }),
+    W,
+    H,
+  );
   let s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Map of results (positions only, no streets)">';
   s += '<text x="12" y="20" font-size="11" fill="currentColor" opacity=".6">Pin map: relative positions only, no streets</text>';
-  for (const home of homes) {
-    const x = pad + ((home.lng - minLng) / spanLng) * (W - 2 * pad);
-    const y = pad + ((maxLat - home.lat) / spanLat) * (H - 2 * pad);
-    const label = shortPrice(home);
-    const w = 8 + label.length * 7;
+  // A pin moved off its spot keeps a dot and a line back to where the home is.
+  for (const p of pins) {
+    if (p.x !== p.x0 || p.y !== p.y0) {
+      s +=
+        '<line class="leader" x1="' + p.x0.toFixed(1) + '" y1="' + p.y0.toFixed(1) + '" x2="' + p.x.toFixed(1) + '" y2="' + p.y.toFixed(1) + '"></line>' +
+        '<circle class="leader" cx="' + p.x0.toFixed(1) + '" cy="' + p.y0.toFixed(1) + '" r="3"></circle>';
+    }
+  }
+  for (const { home, label, w, x, y } of pins) {
     s +=
       '<g class="pin' + (state.highlight === home.id ? " hl" : "") + '" data-pin="' + esc(home.id) + '" transform="translate(' + x.toFixed(1) + "," + y.toFixed(1) + ')">' +
       '<rect x="' + -w / 2 + '" y="-11" width="' + w + '" height="22" rx="11"></rect>' +
       '<text text-anchor="middle" y="4">' + esc(label) + "</text></g>";
   }
   return s + "</svg>";
+}
+
+const PIN_H = 22;
+const PIN_GAP = 4;
+
+/**
+ * Moves pins whose labels would overlap. Each pin, in result order, keeps its
+ * spot if it is free, otherwise takes the first free spot on rings of 8
+ * directions around it. Same input, same layout, so it is deterministic.
+ */
+function placePins<T extends { x: number; y: number; w: number }>(pins: T[], W: number, H: number): (T & { x0: number; y0: number })[] {
+  const placed: (T & { x0: number; y0: number })[] = [];
+  const hits = (x: number, y: number, w: number) =>
+    placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 + PIN_GAP && Math.abs(q.y - y) < PIN_H + PIN_GAP);
+  const clampX = (x: number, w: number) => Math.min(Math.max(x, w / 2 + 2), W - w / 2 - 2);
+  const clampY = (y: number) => Math.min(Math.max(y, 30 + PIN_H / 2), H - PIN_H / 2 - 2);
+  for (const p of pins) {
+    let x = clampX(p.x, p.w);
+    let y = clampY(p.y);
+    for (let ring = 1; hits(x, y, p.w) && ring <= 12; ring++) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4 + Math.PI / 2; // start straight down, then around
+        const cx = clampX(p.x + Math.cos(a) * ring * (p.w / 2 + PIN_GAP), p.w);
+        const cy = clampY(p.y + Math.sin(a) * ring * (PIN_H + PIN_GAP));
+        if (!hits(cx, cy, p.w)) {
+          x = cx;
+          y = cy;
+          break;
+        }
+      }
+    }
+    placed.push({ ...p, x, y, x0: p.x, y0: p.y });
+  }
+  return placed;
 }
 
 function renderDetail(o: DetailOutput): string {
@@ -336,6 +452,12 @@ root.addEventListener("click", (e) => {
     document.querySelector('[data-card="' + pinId + '"]')?.scrollIntoView?.({ block: "nearest" });
     return;
   }
+  const follow = t.getAttribute("data-follow");
+  if (follow !== null && o?.view === "results") {
+    const f = followUps(o)[Number(follow)];
+    if (f) host.sendMessage(f.message);
+    return;
+  }
   const pickId = t.getAttribute("data-pick");
   if (pickId) {
     const checked = (t as HTMLInputElement).checked;
@@ -361,14 +483,8 @@ root.addEventListener("click", (e) => {
       host.sendMessage("Compare " + picked.map((x) => x.address + " (" + x.id + ")").join(" and ") + ".");
       break;
     }
-    case "cheaper":
-      host.sendMessage("Show me cheaper homes with the same criteria.");
-      break;
     case "others":
       host.sendMessage("Show me other homes with the same criteria, excluding the ones already shown.");
-      break;
-    case "relax":
-      if (o?.view === "results" && o.relaxation) host.sendMessage("Drop “" + o.relaxation.drop + "” and search again.");
       break;
     case "ask-home":
       if (o?.view === "detail") host.sendMessage("Tell me more about " + o.home.address + " (" + o.home.id + "). What should I watch out for?");

@@ -58,6 +58,15 @@ export type Criterion = z.infer<typeof criterionSchema>;
 
 export const monthlySchema = z.object({ total: z.number(), parts: z.record(z.string(), z.number()) });
 
+export const matchChipSchema = z.object({
+  field: z.string().describe('The criterion field this chip reports on, as in `criteria`, or "fact" for a plain listing fact.'),
+  label: z.string().max(20).describe('Short text, e.g. "3 bd", "$2,950 ≤ $3,000", "yard: not stated".'),
+  status: z
+    .enum(["met", "not_stated", "fact"])
+    .describe("met: the home meets this criterion. not_stated: the listing doesn't say. fact: context, not a criterion."),
+});
+export type MatchChip = z.infer<typeof matchChipSchema>;
+
 export const homeCardSchema = z.object({
   id: z.string(),
   address: z.string(),
@@ -74,6 +83,10 @@ export const homeCardSchema = z.object({
   daysOnMarket: z.number(),
   lastSeenDate: z.string(),
   why_match: z.array(z.string()),
+  matched: z
+    .array(matchChipSchema)
+    .max(4)
+    .describe("Why this home matched, most informative first: up to 4 chips from the applied criteria. Empty outside search results."),
   watch_out: z.array(z.string()),
   monthly: monthlySchema.optional(),
   flood: z.string().optional(),

@@ -91,8 +91,17 @@ describe("tools/call", () => {
     expect(r.isError).toBeFalsy();
     const out = searchOutputSchema.parse(r.structuredContent);
     expect(out.homes).toHaveLength(6);
-    for (const h of out.homes) expect(defaultSource.byId(h.id), h.id).toBeDefined();
+    for (const h of out.homes) {
+      expect(defaultSource.byId(h.id), h.id).toBeDefined();
+      expect(h.matched.length, h.id).toBeGreaterThanOrEqual(2);
+    }
     expect(out.data.kind).toBe("demo");
+    // The published output schema describes the per-home match chips.
+    const { tools } = await client.listTools();
+    const schema = tools.find((t) => t.name === "search_homes")!.outputSchema as unknown as {
+      properties: { homes: { items: { properties: Record<string, { items?: { properties?: Record<string, unknown> } }> } } };
+    };
+    expect(Object.keys(schema.properties.homes.items.properties.matched!.items!.properties!)).toEqual(["field", "label", "status"]);
     const text = (r.content as { type: string; text: string }[])[0]!.text;
     expect(text).toMatch(/DEMO DATA/);
     expect(text).toMatch(/Declined: safe neighborhood/);

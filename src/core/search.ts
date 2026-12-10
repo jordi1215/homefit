@@ -1,10 +1,10 @@
 import { findAnchor, haversineKm, type Anchor } from "../data/places.js";
 import { defaultSource, type ListingSource } from "../data/source.js";
-import { TAG_LABELS, type Listing, type Tag } from "../types.js";
+import { TAG_LABELS, TAG_SHORT, type Listing, type Tag } from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import { resolvePlace } from "./place.js";
 import { classifyRequest } from "./requests.js";
-import type { Criterion, HomeCard, SearchInput, SearchOutput } from "./schemas.js";
+import type { Criterion, HomeCard, MatchChip, SearchInput, SearchOutput } from "./schemas.js";
 
 export const DEFAULT_LIMIT = 6;
 export const STALE_DAYS = 14;
@@ -56,9 +56,9 @@ interface Filter {
 interface Plan {
   filters: Filter[];
   criteria: Criterion[];
-  /** Tags that must hold (from must_have and pets); unknown stays in. */
-  required: Tag[];
-  anchors: { anchor: Anchor; max: number }[];
+  /** Tags that must hold (from must_have and pets), with their criterion field; unknown stays in. */
+  required: { tag: Tag; field: string }[];
+  anchors: { anchor: Anchor; max: number; field: string }[];
 }
 
 function petTag(p: "dog" | "cat"): Tag {
@@ -68,7 +68,7 @@ function petTag(p: "dog" | "cat"): Tag {
 function plan(input: SearchInput, place: { label: string; status: "applied" | "approximated"; note?: string }): Plan {
   const filters: Filter[] = [];
   const criteria: Criterion[] = [];
-  const required: Tag[] = [];
+  const required: Plan["required"] = [];
   const anchors: Plan["anchors"] = [];
   const rent = input.mode === "rent";
 
@@ -132,7 +132,7 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
       criteria.push({ field, ask, kind: "hard", status: "unverified", note: "Rentals don't carry HOA dues in this data, so this was not checked." });
       return;
     }
-    required.push(tag);
+    required.push({ tag, field });
     filters.push({ field, label: ask, test: (l) => tagState(l, tag) !== "no" });
     criteria.push({ field, ask, kind: "hard", status: "applied", note: "Homes that don't say stay in, marked not stated." });
   };
@@ -169,7 +169,7 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
       });
       continue;
     }
-    anchors.push({ anchor, max: c.max_minutes });
+    anchors.push({ anchor, max: c.max_minutes, field: `commute:${c.to}` });
     filters.push({ field: `commute:${c.to}`, label: ask, test: (l) => commuteMinutes(l, anchor) <= c.max_minutes });
     criteria.push({
       field: `commute:${c.to}`,
@@ -212,7 +212,7 @@ function score(l: Listing, input: SearchInput, p: Plan): number {
     const st = tagState(l, tag);
     s += st === "yes" ? 3 : st === "no" ? -1 : 0;
   }
-  for (const tag of p.required) s += tagState(l, tag) === "yes" ? 1 : -2;
+  for (const { tag } of p.required) s += tagState(l, tag) === "yes" ? 1 : -2;
   if (input.max_price) s += 2 * (1 - l.price / input.max_price);
   for (const { anchor, max } of p.anchors) s -= commuteMinutes(l, anchor) / max;
   if (l.flood.status === "ok" && l.flood.value.high_risk) s -= 1;
@@ -229,11 +229,76 @@ function rank(list: Listing[], input: SearchInput, p: Plan): Listing[] {
   return [...list].sort((a, b) => scored.get(b.id)! - scored.get(a.id)! || tie(a, b));
 }
 
+export const MAX_CHIPS = 4;
+export const CHIP_MAX_LEN = 20;
+
+/** "$2,950", "$850k", "$1.25M": short enough for a chip. */
+function shortUsd(n: number): string {
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
+  if (n >= 100_000) return `$${Math.round(n / 1000)}k`;
+  return usd(n);
+}
+
+/**
+ * Up to 4 "why it matched" chips for one home, from the criteria it was
+ * filtered on. Order: price vs cap, beds, must-haves (not stated first, so a
+ * gap is never the chip that gets cut), commute, then the rest. A card with
+ * fewer than 2 gets plain facts so it never shows an empty row.
+ */
+function matchChips(l: Listing, input: SearchInput, p: Plan): MatchChip[] {
+  const chips: MatchChip[] = [];
+  const met = (field: string, label: string) => chips.push({ field, label, status: "met" });
+  const rent = l.mode === "rent";
+  const monthly = monthlyFor(l).total;
+
+  if (input.max_price !== undefined) met("max_price", `${shortUsd(l.price)} ≤ ${shortUsd(input.max_price)}`);
+  else if (input.max_monthly_cost !== undefined) {
+    met("max_monthly_cost", `${rent ? "" : "~"}${shortUsd(monthly)}/mo ≤ ${shortUsd(input.max_monthly_cost)}`);
+  }
+
+  if (input.beds_min !== undefined) met("beds_min", l.beds === 0 ? "Studio" : `${l.beds} bd`);
+
+  const tags = p.required.map((r) => ({ ...r, state: tagState(l, r.tag) }));
+  for (const r of tags.filter((t) => t.state !== "yes")) chips.push({ field: r.field, label: `${TAG_SHORT[r.tag]}: not stated`, status: "not_stated" });
+  for (const r of tags.filter((t) => t.state === "yes")) met(r.field, TAG_LABELS[r.tag]);
+
+  for (const { anchor, field } of p.anchors) {
+    const min = commuteMinutes(l, anchor);
+    const named = `~${min} min to ${anchor.short ?? anchor.name}`;
+    met(field, named.length <= CHIP_MAX_LEN ? named : `~${min} min drive`);
+  }
+
+  if (input.max_price !== undefined && input.max_monthly_cost !== undefined && !rent) {
+    met("max_monthly_cost", `~${shortUsd(monthly)}/mo ≤ ${shortUsd(input.max_monthly_cost)}`);
+  }
+  if (input.baths_min !== undefined) met("baths_min", `${l.baths} ba`);
+  if (input.sqft_min !== undefined) {
+    if (l.sqft === undefined) chips.push({ field: "sqft_min", label: "sq ft: not stated", status: "not_stated" });
+    else met("sqft_min", `${l.sqft.toLocaleString("en-US")} sq ft`);
+  }
+  if (input.property_types?.length) met("property_types", l.propertyType[0]!.toUpperCase() + l.propertyType.slice(1));
+  if (input.avoid_flood_zone) {
+    if (l.flood.status === "ok") met("avoid_flood_zone", `Flood: ${l.flood.value.zone}`);
+    else chips.push({ field: "avoid_flood_zone", label: "flood: not stated", status: "not_stated" });
+  }
+  for (const tag of input.nice_to_have ?? []) if (tagState(l, tag) === "yes") met(`nice_to_have:${tag}`, TAG_LABELS[tag]);
+
+  const clamp = (c: MatchChip): MatchChip =>
+    c.label.length <= CHIP_MAX_LEN ? c : { ...c, label: c.label.slice(0, CHIP_MAX_LEN - 1).trimEnd() + "…" };
+  const out = chips.slice(0, MAX_CHIPS).map(clamp);
+  const facts: MatchChip[] = [
+    { field: "fact", label: l.beds === 0 ? "Studio" : `${l.beds} bd`, status: "fact" },
+    { field: "fact", label: `${l.baths} ba`, status: "fact" },
+  ];
+  for (const f of facts) if (out.length < 2 && !out.some((c) => c.label === f.label)) out.push(f);
+  return out;
+}
+
 function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
   const why: string[] = [];
   const watch: string[] = [];
 
-  for (const tag of p.required) {
+  for (const { tag } of p.required) {
     const st = tagState(l, tag);
     if (st === "yes") why.push(`${TAG_LABELS[tag]} (listed)`);
     else watch.push(`${TAG_LABELS[tag]}: not stated in the listing`);
@@ -283,6 +348,7 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
     daysOnMarket: l.daysOnMarket,
     lastSeenDate: l.lastSeenDate,
     why_match: why,
+    matched: matchChips(l, input, p),
     watch_out: watch,
     monthly,
     flood: floodLabel(l),
