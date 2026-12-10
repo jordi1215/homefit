@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- pass 5: honest decline copy and tappable chips.
+  - **Decline copy.** The old copy ended "Searching with those now." But a declined ask adds no filter, and there is no park, school or errand filter at all. The new copy is "I don't filter on who lives nearby. I can check flood zone, drive time to a place you name, or features like a fenced yard. Want me to add any of those?" Each filter it names is one `search_homes` has (`avoid_flood_zone`, `commute`, `must_have`), and it offers them without saying they were applied. `docs/DESIGN.md` has the same text.
+  - **Tappable chips.** Each why-matched chip that has a follow-up is now a button that sends `ui/message` (`sendFollowUpMessage` in the legacy fallback). A "not stated" chip asks about the home, e.g. "Does 1030 Sunrise Rd confirm that dogs are allowed? If not, only show homes that confirm it." A met price chip asks for 90% of the cap, rounded down. A met beds chip asks for `beds_min + 1`. A met commute chip asks for 5 minutes less. Fact chips and other met chips stay plain text. The button is invisible, so the chip keeps its look. It has an `aria-label` that starts with the chip text, a focus ring, and a 44 px touch target on phones.
+  - **One gap, shown once.** A card no longer shows a "not stated" gap twice. The widget skips watch-out lines that repeat a chip on the same card and shows the next one, if there is one. The text comes from `notStatedWatch` and `SQFT_NOT_STATED` in `src/types.ts`, which the server uses too.
+  - **Tests.** `npm test` passes: 154 tests in 10 files (unit 118, integration 13, widget 23), and typecheck is clean. The new decline-copy test and the once-per-card test both fail on the old code.
+  - **Not done.** There is no "confirmed only" search option: `must_have` keeps homes that don't say. So the "only show homes that confirm it" half of a not-stated tap depends on the model reading the chips. It does not come from a filter.
 - pass 4: first Vercel deploy.
   - **Why.** Priority 2 in the pass queue. The app had never run outside the box, so nothing could be tried in ChatGPT.
   - **Deploy.** Project `homefit` on Jordi's Vercel Hobby team, free tier, no add-ons. Deployed main at `26aa39f` as production through the Vercel connector (source upload, no git integration). Public MCP URL: `https://homefit-theta.vercel.app/mcp`. The team alias and per-deploy URLs return 401 (Vercel Authentication, default for Hobby); the `homefit-theta` domain is public. Vercel picked Node 26.x.

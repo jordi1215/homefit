@@ -70,6 +70,13 @@ export const TAG_LABELS: Record<Tag, string> = {
   cat_ok: "Cats allowed",
 };
 
+/**
+ * The watch-out line a card gets when the listing doesn't state a criterion.
+ * The widget uses the same text to skip a line that repeats a "not stated" chip.
+ */
+export const notStatedWatch = (tag: Tag) => `${TAG_LABELS[tag]}: not stated in the listing`;
+export const SQFT_NOT_STATED = "Square footage not stated";
+
 /** Lower-case nouns for "<tag>: not stated" chips on result cards. */
 export const TAG_SHORT: Record<Tag, string> = {
   fenced_yard: "yard",

@@ -181,7 +181,7 @@ This section decides the grade, so it gets the most care.
 - **Mobile-first.** 71% of Apartments.com renters search on phones (Slides 5). Cards are one column under 480 px and touch targets are 44 px.
 - **No-widget hosts** get the same facts as text. Claude, MCPJam and VS Code render the same MCP Apps resource.
 
-**Decline copy** (fixed text, reviewed once): "I don't filter on who lives nearby. I can filter on what's checkable, like flood zone, distance to a park or school, or walkable errands. Searching with those now."
+**Decline copy** (fixed text, reviewed once): "I don't filter on who lives nearby. I can check flood zone, drive time to a place you name, or features like a fenced yard. Want me to add any of those?" It offers only filters `search_homes` has and never says they were applied, because a declined ask applies nothing in its place.
 
 ## 6. Hosting and access for testing
 

@@ -22,6 +22,10 @@ let consoleErrors: string[];
 
 const SCREENS = new URL("../../docs/screens/", import.meta.url);
 const hostCalls = (p: Page = page) => p.evaluate(() => (window as unknown as { __hostCalls: HostCall[] }).__hostCalls);
+const messages = async (p: Page = page) => (await hostCalls(p)).filter((c) => c.type === "message");
+/** The tappable chip on card `card` whose field is `field`. */
+const chipButton = (w: FrameLocator | Page, card: number, field: string) =>
+  w.locator("[data-card]").nth(card).locator(`button.mtap:has(.mchip[data-field="${field}"])`);
 
 function trackErrors(p: Page) {
   consoleErrors = [];
@@ -115,6 +119,59 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     expect(cheaper!.text).toBe("Show me cheaper homes in Austin, TX: same criteria, but rent up to $2,300/mo instead of $2,600/mo.");
     const top3 = (harness.toolResult.structuredContent as SearchOutput).homes.slice(0, 3);
     expect(compare!.text).toBe(`Compare the top 3 homes: ${top3.map((h) => `${h.address} (${h.id})`).join(", ")}.`);
+  });
+
+  it("asks about the home when a 'not stated' chip is tapped", async () => {
+    // Card 1 (1030 Sunrise Rd) doesn't say whether dogs are allowed.
+    const chip = chipButton(widget, 0, "pets:dog");
+    await expect(chip.innerText()).resolves.toBe("dogs: not stated");
+    await expect(chip.getAttribute("aria-label")).resolves.toBe("dogs: not stated. Ask whether 1030 Sunrise Rd confirms it");
+    await chip.click();
+    await expect.poll(async () => (await messages()).map((m) => [m.role, m.text])).toEqual([
+      ["user", "Does 1030 Sunrise Rd confirm that dogs are allowed? If not, only show homes that confirm it."],
+    ]);
+  });
+
+  it("tightens the price cap to 90% when the met price chip is tapped", async () => {
+    await chipButton(widget, 0, "max_price").click();
+    await expect.poll(async () => (await messages()).map((m) => m.text)).toEqual(["Show homes in Austin, TX under $2,300/mo, same criteria otherwise."]);
+  });
+
+  it("asks for one more bedroom than the minimum when the met beds chip is tapped, from the keyboard", async () => {
+    const chip = chipButton(widget, 0, "beds_min");
+    await expect(chip.getAttribute("aria-label")).resolves.toBe("2 bd ✓. Show homes with 3+ bedrooms");
+    await chip.focus();
+    await expect(chip.evaluate((el) => el === document.activeElement)).resolves.toBe(true);
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await messages()).map((m) => m.text)).toEqual(["Show homes in Austin, TX with 3+ bedrooms, same criteria otherwise."]);
+  });
+
+  it("keeps the chip look on tappable chips and leaves met chips with no follow-up as plain text", async () => {
+    const met = widget.locator("[data-card]").first().locator(".mchip.met").first();
+    const look = await met.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, h: el.getBoundingClientRect().height }));
+    const button = await widget.locator("button.mtap").first().evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderTopWidth }));
+    expect(look.h).toBe(20);
+    expect(button).toEqual({ bg: "rgba(0, 0, 0, 0)", border: "0px" });
+    // A met must-have ("In-unit laundry ✓") has no follow-up.
+    await expect(widget.locator("[data-card]").first().locator('.mchip[data-field="must_have:in_unit_laundry"]').evaluate((el) => el.closest("button"))).resolves.toBeNull();
+  });
+
+  it("shows a 'not stated' gap once per card: as the chip, not again as the watch-out line", async () => {
+    const homes = (harness.toolResult.structuredContent as SearchOutput).homes;
+    // The server's first watch-out repeats a chip on at least one card, so this checks something.
+    expect(homes.some((h) => h.matched.some((c) => c.status === "not_stated" && h.watch_out[0]?.endsWith("not stated in the listing")))).toBe(true);
+    const cards = widget.locator("[data-card]");
+    for (const [i, home] of homes.entries()) {
+      const text = (await cards.nth(i).innerText()).toLowerCase();
+      for (const c of home.matched.filter((x) => x.status === "not_stated")) {
+        const noun = c.label.replace(": not stated", "").toLowerCase();
+        const mentions = text.split("\n").filter((line) => line.includes(noun) && line.includes("not stated"));
+        expect(mentions, `${home.address}: ${noun}`).toEqual([c.label.toLowerCase()]);
+      }
+    }
+    // 1030 Sunrise Rd's only watch-out was the dog gap, so it shows none; 2191 Bullard Dr moves on to its next one.
+    await expect(cards.nth(0).locator("[data-testid=watch-out]").count()).resolves.toBe(0);
+    await expect(cards.nth(2).locator("[data-testid=watch-out]").innerText()).resolves.toBe("No fenced yard");
   });
 
   it("shows a chip's note when tapped", async () => {
@@ -234,6 +291,28 @@ describe("follow-ups on a narrow search (1 result, a filter to drop)", () => {
   });
 });
 
+describe("chip taps on a commute search", () => {
+  let commute: Harness;
+  beforeAll(async () => {
+    commute = await startHarness({ query: { mode: "rent", place: "Austin, TX", commute: [{ to: "UT Austin", max_minutes: 30 }] } });
+  });
+  afterAll(async () => commute?.close());
+
+  it("tightens the commute by 5 minutes, and fact chips are not buttons", async () => {
+    const p = await browser.newPage({ viewport: { width: 900, height: 900 } });
+    trackErrors(p);
+    await p.goto(commute.url);
+    const w = p.frameLocator("#widget");
+    await w.locator("[data-card]").first().waitFor();
+    await expect(w.locator(".mchip.fact").count()).resolves.toBeGreaterThan(0);
+    await expect(w.locator("button.mtap .mchip.fact").count()).resolves.toBe(0);
+    await chipButton(w, 0, "commute:UT Austin").click();
+    await expect.poll(async () => (await messages(p)).map((m) => m.text)).toEqual(["Show homes in Austin, TX within 25 min of UT Austin, same criteria otherwise."]);
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+});
+
 describe("screenshots", () => {
   it.each([390, 900])("results at %d px wide", async (width) => {
     const p = await openHost(width, 2);
@@ -275,6 +354,18 @@ describe("legacy fallback (window.openai, no MCP Apps host)", () => {
     expect((await hostCalls(p)).filter((c) => c.type === "message").map((c) => c.text)).toEqual([
       "Show me cheaper homes in Austin, TX: same criteria, but rent up to $2,300/mo instead of $2,600/mo.",
     ]);
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+
+  it("sends a 'not stated' chip tap through window.openai.sendFollowUpMessage", async () => {
+    const p = await browser.newPage({ viewport: { width: 900, height: 900 } });
+    trackErrors(p);
+    await p.goto(`${harness.url}legacy`);
+    await p.locator("[data-card]").first().waitFor();
+    // 2191 Bullard Dr #303 doesn't say whether it has in-unit laundry.
+    await chipButton(p, 2, "must_have:in_unit_laundry").click();
+    expect((await messages(p)).map((m) => m.text)).toEqual(["Does 2191 Bullard Dr #303 confirm in-unit laundry? If not, only show homes that confirm it."]);
     expect(consoleErrors).toEqual([]);
     await p.close();
   });

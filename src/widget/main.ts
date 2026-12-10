@@ -12,7 +12,8 @@
  */
 import { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { CompareOutput, DetailOutput, HomeCard, SearchOutput } from "../core/schemas.js";
+import type { CompareOutput, DetailOutput, HomeCard, MatchChip, SearchOutput } from "../core/schemas.js";
+import { notStatedWatch, SQFT_NOT_STATED, type Tag } from "../types.js";
 
 type Output = SearchOutput | DetailOutput | CompareOutput;
 type DisplayMode = "inline" | "fullscreen" | "pip";
@@ -192,16 +193,17 @@ function renderResults(o: SearchOutput): string {
   }
   if (!o.homes.length) h += '<div class="empty">No homes match all of that.' + (o.relaxation ? "" : " Try a wider area or a higher budget.") + "</div>";
   h += '<div class="layout"><div class="cards" data-testid="cards">';
-  for (const home of o.homes) {
+  for (const [i, home] of o.homes.entries()) {
     const picked = state.selected.includes(home.id);
+    const watch = firstWatch(home);
     h +=
       '<article class="card' + (state.highlight === home.id ? " hl" : "") + '" data-card="' + esc(home.id) + '">' +
       '<div class="tile" aria-hidden="true">' + esc(home.propertyType) + "</div><div>" +
       '<div class="price">' + esc(priceText(home)) + "</div>" +
       '<div class="facts">' + esc(bedsText(home)) + "</div>" +
       '<div class="facts">' + esc(home.address) + " · " + esc(home.neighborhood) + "</div>" +
-      whyChips(home) +
-      (home.watch_out[0] ? '<div class="watch" data-testid="watch-out">' + esc(home.watch_out[0]) + "</div>" : "") +
+      whyChips(o, home, i) +
+      (watch ? '<div class="watch" data-testid="watch-out">' + esc(watch) + "</div>" : "") +
       '<div class="meta">' + home.daysOnMarket + " days on market · seen " + esc(seen(home.lastSeenDate)) + " · " + esc(o.data.label) + "</div>" +
       "</div>" +
       '<div class="actions"><button data-view="' + esc(home.id) + '">View</button>' +
@@ -226,16 +228,104 @@ function renderResults(o: SearchOutput): string {
   return h;
 }
 
-/** The "why it matched" chips the server picked for this home. */
-function whyChips(home: HomeCard): string {
+/** The "why it matched" chips the server picked for this home. Chips with a follow-up are buttons. */
+function whyChips(o: SearchOutput, home: HomeCard, card: number): string {
   // A result from a server older than the chips has none; show the first reason instead.
   if (!home.matched?.length) return home.why_match[0] ? '<div class="why">' + esc(home.why_match[0]) + "</div>" : "";
   let h = '<ul class="mchips" data-testid="why-chips" aria-label="Why it matched">';
-  for (const c of home.matched) {
-    const mark = c.status === "met" ? " ✓" : "";
-    h += '<li class="mchip ' + esc(c.status) + '" data-field="' + esc(c.field) + '">' + esc(c.label + mark) + "</li>";
-  }
+  home.matched.forEach((c, j) => {
+    const text = c.label + (c.status === "met" ? " ✓" : "");
+    const chip = '<span class="mchip ' + esc(c.status) + '" data-field="' + esc(c.field) + '">' + esc(text) + "</span>";
+    const tap = chipTap(o, home, c);
+    h += tap
+      ? '<li><button class="mtap" data-mchip="' + card + ":" + j + '" data-tap="' + tap.kind + '" aria-label="' + esc(text + ". " + tap.label) + '">' + chip + "</button></li>"
+      : "<li>" + chip + "</li>";
+  });
   return h + "</ul>";
+}
+
+/** The tag a "not stated" chip reports on, from its criterion field. */
+function chipTag(field: string): Tag | undefined {
+  if (field.startsWith("must_have:")) return field.slice("must_have:".length) as Tag;
+  if (field === "pets:dog") return "dog_ok";
+  if (field === "pets:cat") return "cat_ok";
+  return undefined;
+}
+
+/** What "Does <address> confirm …?" asks for each tag. */
+const CONFIRM: Record<Tag, string> = {
+  fenced_yard: "a fenced yard",
+  adu: "an ADU or guest unit",
+  in_unit_laundry: "in-unit laundry",
+  garage: "a garage",
+  single_story: "that it is single story",
+  pool: "a pool",
+  home_office: "a home office",
+  no_hoa: "that there is no HOA",
+  new_roof: "a new roof",
+  dog_ok: "that dogs are allowed",
+  cat_ok: "that cats are allowed",
+};
+
+/** The watch-out line a "not stated" chip already shows, if any. */
+function gapLine(c: MatchChip): string | undefined {
+  if (c.status !== "not_stated") return undefined;
+  if (c.field === "sqft_min") return SQFT_NOT_STATED;
+  const tag = chipTag(c.field);
+  return tag ? notStatedWatch(tag) : undefined;
+}
+
+/** The first watch-out that isn't a gap a chip on the same card already shows. */
+function firstWatch(home: HomeCard): string | undefined {
+  const shown = new Set((home.matched ?? []).map(gapLine).filter(Boolean));
+  return home.watch_out.find((w) => !shown.has(w));
+}
+
+type ChipTap = { kind: "ask" | "tighten"; label: string; message: string };
+
+/**
+ * The follow-up a why-matched chip sends when tapped. A "not stated" chip asks
+ * about that home; a met price, beds or commute chip tightens that criterion.
+ * Facts and other met chips have none.
+ */
+function chipTap(o: SearchOutput, home: HomeCard, c: MatchChip): ChipTap | undefined {
+  const e = o.echo;
+  const where = " in " + o.place_label;
+  const rest = ", same criteria otherwise.";
+  if (c.status === "not_stated") {
+    const tag = chipTag(c.field);
+    const what =
+      tag ? CONFIRM[tag]
+      : c.field === "sqft_min" && e.sqft_min !== undefined ? "at least " + e.sqft_min.toLocaleString("en-US") + " sq ft"
+      : c.field === "avoid_flood_zone" ? "that it is outside a high-risk flood zone"
+      : undefined;
+    if (!what) return undefined;
+    return {
+      kind: "ask",
+      label: "Ask whether " + home.address + " confirms it",
+      message: "Does " + home.address + " confirm " + what + "? If not, only show homes that confirm it.",
+    };
+  }
+  if (c.status !== "met") return undefined;
+  const rent = e.mode === "rent";
+  if (c.field === "max_price" && e.max_price !== undefined) {
+    const to = usd(roundDown(e.max_price * 0.9, rent ? 50 : 10_000)) + (rent ? "/mo" : "");
+    return { kind: "tighten", label: "Show homes under " + to, message: "Show homes" + where + " under " + to + rest };
+  }
+  if (c.field === "max_monthly_cost" && e.max_monthly_cost !== undefined) {
+    const to = usd(roundDown(e.max_monthly_cost * 0.9, 50)) + "/mo";
+    return { kind: "tighten", label: "Show homes under " + to + " a month", message: "Show homes" + where + " under " + to + " a month" + rest };
+  }
+  if (c.field === "beds_min" && e.beds_min !== undefined) {
+    const beds = e.beds_min + 1 + "+ bedrooms";
+    return { kind: "tighten", label: "Show homes with " + beds, message: "Show homes" + where + " with " + beds + rest };
+  }
+  const commute = c.field.startsWith("commute:") ? e.commute?.find((x) => "commute:" + x.to === c.field) : undefined;
+  if (commute && commute.max_minutes > 5) {
+    const mins = commute.max_minutes - 5 + " min";
+    return { kind: "tighten", label: "Show homes within " + mins + " of " + commute.to, message: "Show homes" + where + " within " + mins + " of " + commute.to + rest };
+  }
+  return undefined;
 }
 
 type FollowUp = { kind: "cheaper" | "drop" | "compare-top"; label: string; message: string };
@@ -450,6 +540,15 @@ root.addEventListener("click", (e) => {
   if (pinId) {
     setHighlight(pinId);
     document.querySelector('[data-card="' + pinId + '"]')?.scrollIntoView?.({ block: "nearest" });
+    return;
+  }
+  const mchip = t.getAttribute("data-mchip");
+  if (mchip !== null && o?.view === "results") {
+    const [i, j] = mchip.split(":").map(Number);
+    const home = o.homes[i!];
+    const chip = home?.matched[j!];
+    const tap = home && chip ? chipTap(o, home, chip) : undefined;
+    if (tap) host.sendMessage(tap.message);
     return;
   }
   const follow = t.getAttribute("data-follow");
