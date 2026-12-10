@@ -85,9 +85,13 @@ Layout:
 - `harness/`: the local MCP Apps host used by `npm run harness` and the widget tests.
 - `api/mcp.ts` and `vercel.json`: the Vercel Function entry; `/mcp` rewrites to it.
 
+## Live server
+
+Deployed on Vercel Hobby (free tier): `https://homefit-theta.vercel.app/mcp`. Add it in ChatGPT as a connector (Settings → Apps & Connectors, developer mode). Other deployment URLs sit behind Vercel Authentication; use this one.
+
 ## Not done yet
 
-- Not run inside ChatGPT or deployed to Vercel. The Vercel entry point exists but has not been deployed.
+- Not run inside ChatGPT yet.
 - `preferredDisplayMode: "inline"` is set on the resource, but where ChatGPT reads it is unverified.
 - Commute times are straight-line distance times a road factor, not routing. Flood zones are demo values.
 
