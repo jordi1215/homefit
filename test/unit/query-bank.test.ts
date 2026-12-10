@@ -287,7 +287,16 @@ describe("query bank", () => {
       const prices = o.homes.map((h) => h.price);
       expect(prices).toEqual([...prices].sort((a, b) => a - b));
     }
-    for (const h of o.homes) expect(h.why_match.length).toBeGreaterThan(0);
+    for (const h of o.homes) {
+      expect(h.why_match.length).toBeGreaterThan(0);
+      // 2 to 4 short "why it matched" chips, every one tied to a criterion the search applied, or a plain fact.
+      expect(h.matched.length).toBeGreaterThanOrEqual(2);
+      expect(h.matched.length).toBeLessThanOrEqual(4);
+      for (const chip of h.matched) {
+        expect(chip.label.length, chip.label).toBeLessThanOrEqual(20);
+        if (chip.status !== "fact") expect(got[chip.field], chip.field).toMatch(/applied|approximated/);
+      }
+    }
     assertHardFilters(c.input, o);
   });
 

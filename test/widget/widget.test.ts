@@ -9,6 +9,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium, type Browser, type FrameLocator, type Page } from "playwright";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { SearchOutput } from "../../src/core/schemas.js";
 import { startHarness, type Harness } from "../../harness/server.js";
 
 type HostCall = { type: string; name?: string; args?: Record<string, unknown>; text?: string; role?: string; mode?: string; structuredContent?: unknown; state?: unknown };
@@ -76,6 +77,46 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  it("shows 2-4 short why-matched chips per card, from the server's match data", async () => {
+    const homes = (harness.toolResult.structuredContent as SearchOutput).homes;
+    const cards = widget.locator("[data-card]");
+    for (const [i, home] of homes.entries()) {
+      const chips = cards.nth(i).locator("[data-testid=why-chips] .mchip");
+      const texts = await chips.allInnerTexts();
+      expect(texts.length).toBeGreaterThanOrEqual(2);
+      expect(texts.length).toBeLessThanOrEqual(4);
+      expect(texts).toEqual(home.matched.map((c) => (c.status === "met" ? `${c.label} ✓` : c.label)));
+      for (const t of texts) expect(t.length, t).toBeLessThanOrEqual(22);
+    }
+    // Price vs cap and beds come first on this search.
+    await expect(cards.first().locator(".mchip").nth(0).innerText()).resolves.toMatch(/^\$[\d,]+ ≤ \$2,600 ✓$/);
+    await expect(cards.first().locator(".mchip").nth(1).innerText()).resolves.toMatch(/^\d bd ✓$/);
+  });
+
+  it("shows criteria a listing doesn't state as muted 'not stated' chips with no check", async () => {
+    const notStated = widget.locator(".mchip.not_stated");
+    await expect(notStated.count()).resolves.toBeGreaterThanOrEqual(1);
+    for (const t of await notStated.allInnerTexts()) expect(t).toMatch(/^[a-zA-Z ]+: not stated$/);
+    const style = (sel: string) => widget.locator(sel).first().evaluate((el) => ({ color: getComputedStyle(el).color, font: getComputedStyle(el).fontStyle }));
+    const [muted, met] = [await style(".mchip.not_stated"), await style(".mchip.met")];
+    expect(muted.color).not.toBe(met.color);
+    expect(muted.font).toBe("italic");
+  });
+
+  it("offers follow-ups built from this search: cheaper and compare top 3, no drop when none is suggested", async () => {
+    const buttons = widget.locator("[data-testid=follow-ups] button");
+    await expect(buttons.allInnerTexts()).resolves.toEqual(["Show cheaper", "Compare top 3"]);
+    await widget.locator("[data-kind=cheaper]").click();
+    await widget.locator("[data-kind=compare-top]").click();
+    await expect.poll(async () => (await hostCalls()).filter((c) => c.type === "message").length).toBe(2);
+    const [cheaper, compare] = (await hostCalls()).filter((c) => c.type === "message");
+    expect(cheaper!.role).toBe("user");
+    // 90% of the $2,600 cap, rounded down to $50.
+    expect(cheaper!.text).toBe("Show me cheaper homes in Austin, TX: same criteria, but rent up to $2,300/mo instead of $2,600/mo.");
+    const top3 = (harness.toolResult.structuredContent as SearchOutput).homes.slice(0, 3);
+    expect(compare!.text).toBe(`Compare the top 3 homes: ${top3.map((h) => `${h.address} (${h.id})`).join(", ")}.`);
+  });
+
   it("shows a chip's note when tapped", async () => {
     await widget.locator(".chip.declined").click();
     await expect(widget.locator("[data-testid=chip-note]").innerText()).resolves.toMatch(/I don't filter on who lives nearby/);
@@ -129,6 +170,30 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  it("gives every pin its own spot on the fullscreen map, and each one is clickable", async () => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await widget.locator("[data-act=fullscreen]").click();
+    await widget.locator("[data-testid=map]").waitFor();
+    const pins = await widget.locator("[data-pin]").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.querySelector("rect")!.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("[data-pin]");
+        return { id: el.getAttribute("data-pin"), at: el.getAttribute("transform"), r: { x: r.x, y: r.y, w: r.width, h: r.height }, topId: hit?.getAttribute("data-pin") };
+      }),
+    );
+    expect(pins).toHaveLength(6);
+    expect(new Set(pins.map((p) => p.at)).size).toBe(pins.length);
+    for (const [i, a] of pins.entries()) {
+      for (const b of pins.slice(i + 1)) {
+        const apart = a.r.x + a.r.w <= b.r.x || b.r.x + b.r.w <= a.r.x || a.r.y + a.r.h <= b.r.y || b.r.y + b.r.h <= a.r.y;
+        expect(apart, `${a.id} overlaps ${b.id}`).toBe(true);
+      }
+      // Nothing covers the middle of the pin, so a tap lands on it.
+      expect(a.topId).toBe(a.id);
+    }
+    expect(consoleErrors).toEqual([]);
+  });
+
   it("renders the compare view when the host delivers a compare_homes result", async () => {
     const homes = (harness.toolResult.structuredContent as { homes: { id: string }[] }).homes;
     const r = await harness.client.callTool({ name: "compare_homes", arguments: { ids: homes.slice(0, 3).map((h) => h.id), commute_to: "UT Austin" } });
@@ -138,6 +203,34 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     await expect(widget.locator("text=What you give up").count()).resolves.toBe(1);
     await page.screenshot({ path: new URL("compare-900.png", SCREENS).pathname, fullPage: true });
     expect(consoleErrors).toEqual([]);
+  });
+});
+
+describe("follow-ups on a narrow search (1 result, a filter to drop)", () => {
+  let narrow: Harness;
+  beforeAll(async () => {
+    narrow = await startHarness({ query: { mode: "rent", place: "Zilker", max_price: 2200, beds_min: 2, must_have: ["garage"] } });
+  });
+  afterAll(async () => narrow?.close());
+
+  it("offers to drop the suggested filter and hides compare", async () => {
+    const out = narrow.toolResult.structuredContent as SearchOutput;
+    expect(out.homes).toHaveLength(1);
+    expect(out.relaxation?.drop).toBe("2+ beds");
+    const p = await browser.newPage({ viewport: { width: 900, height: 900 } });
+    trackErrors(p);
+    await p.goto(narrow.url);
+    const w = p.frameLocator("#widget");
+    await w.locator("[data-card]").first().waitFor();
+    await expect(w.locator("[data-testid=follow-ups] button").allInnerTexts()).resolves.toEqual(["Show cheaper", "Drop the “2+ beds” filter"]);
+    await expect(w.locator("[data-kind=compare-top]").count()).resolves.toBe(0);
+    await w.locator("[data-kind=drop]").click();
+    await expect.poll(async () => (await hostCalls(p)).find((c) => c.type === "message")?.text).toBe(
+      `Search again in ${out.place_label} without the “2+ beds” filter and keep everything else. That should add ${out.relaxation!.adds} home${out.relaxation!.adds === 1 ? "" : "s"}.`,
+    );
+    await p.screenshot({ path: new URL("results-narrow-900.png", SCREENS).pathname, fullPage: true });
+    expect(consoleErrors).toEqual([]);
+    await p.close();
   });
 });
 
@@ -176,6 +269,12 @@ describe("legacy fallback (window.openai, no MCP Apps host)", () => {
     const calls = await hostCalls(p);
     expect(calls).toContainEqual({ type: "callTool", name: "get_home", args: { id: firstId } });
     expect(calls).toContainEqual({ type: "widgetState", state: { open_home: firstId } });
+    // Follow-ups go out through window.openai.sendFollowUpMessage.
+    await p.locator("[data-act=back]").click();
+    await p.locator("[data-kind=cheaper]").click();
+    expect((await hostCalls(p)).filter((c) => c.type === "message").map((c) => c.text)).toEqual([
+      "Show me cheaper homes in Austin, TX: same criteria, but rent up to $2,300/mo instead of $2,600/mo.",
+    ]);
     expect(consoleErrors).toEqual([]);
     await p.close();
   });

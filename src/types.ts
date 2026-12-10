@@ -69,3 +69,18 @@ export const TAG_LABELS: Record<Tag, string> = {
   dog_ok: "Dogs allowed",
   cat_ok: "Cats allowed",
 };
+
+/** Lower-case nouns for "<tag>: not stated" chips on result cards. */
+export const TAG_SHORT: Record<Tag, string> = {
+  fenced_yard: "yard",
+  adu: "ADU",
+  in_unit_laundry: "laundry",
+  garage: "garage",
+  single_story: "single story",
+  pool: "pool",
+  home_office: "office",
+  no_hoa: "HOA",
+  new_roof: "roof",
+  dog_ok: "dogs",
+  cat_ok: "cats",
+};

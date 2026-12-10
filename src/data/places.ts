@@ -123,35 +123,38 @@ export interface Anchor {
   metro: MetroId;
   lat: number;
   lng: number;
+  /** A name short enough for a result-card chip, when `name` is too long. */
+  short?: string;
 }
 
-const a = (name: string, aliases: string[], metro: MetroId, lat: number, lng: number): Anchor => ({
+const a = (name: string, aliases: string[], metro: MetroId, lat: number, lng: number, short?: string): Anchor => ({
   name,
   aliases,
   metro,
   lat,
   lng,
+  short,
 });
 
 export const ANCHORS: Anchor[] = [
-  a("Downtown Austin", ["downtown austin", "congress ave", "texas capitol", "capitol"], "austin", 30.2672, -97.7431),
+  a("Downtown Austin", ["downtown austin", "congress ave", "texas capitol", "capitol"], "austin", 30.2672, -97.7431, "Downtown"),
   a("UT Austin", ["ut austin", "ut", "university of texas", "ut campus"], "austin", 30.2849, -97.7341),
-  a("The Domain", ["the domain", "domain"], "austin", 30.4021, -97.7253),
-  a("Austin airport (AUS)", ["aus", "austin airport", "austin-bergstrom", "airport"], "austin", 30.1975, -97.6664),
-  a("Tesla Gigafactory Texas", ["tesla", "gigafactory", "giga texas"], "austin", 30.2222, -97.617),
-  a("Apple Austin campus", ["apple austin", "apple parmer"], "austin", 30.4292, -97.7096),
-  a("Zilker Park", ["zilker park", "barton springs"], "austin", 30.2669, -97.7729),
-  a("Stanford University", ["stanford", "stanford university"], "sf_peninsula", 37.4275, -122.1697),
-  a("Caltrain Menlo Park", ["caltrain menlo park", "menlo park caltrain", "menlo park station"], "sf_peninsula", 37.4545, -122.1823),
-  a("Caltrain Palo Alto", ["caltrain palo alto", "palo alto caltrain", "palo alto station"], "sf_peninsula", 37.443, -122.165),
-  a("Caltrain Redwood City", ["caltrain redwood city", "redwood city caltrain"], "sf_peninsula", 37.4855, -122.2318),
-  a("Caltrain San Mateo", ["caltrain san mateo", "san mateo caltrain"], "sf_peninsula", 37.568, -122.324),
-  a("Caltrain Mountain View", ["caltrain mountain view", "mountain view caltrain"], "sf_peninsula", 37.3946, -122.0763),
-  a("Meta (Menlo Park)", ["meta", "facebook", "meta hq", "meta menlo park"], "sf_peninsula", 37.4848, -122.1484),
-  a("Google (Mountain View)", ["google", "googleplex", "google mountain view"], "sf_peninsula", 37.422, -122.0841),
+  a("The Domain", ["the domain", "domain"], "austin", 30.4021, -97.7253, "Domain"),
+  a("Austin airport (AUS)", ["aus", "austin airport", "austin-bergstrom", "airport"], "austin", 30.1975, -97.6664, "AUS"),
+  a("Tesla Gigafactory Texas", ["tesla", "gigafactory", "giga texas"], "austin", 30.2222, -97.617, "Tesla"),
+  a("Apple Austin campus", ["apple austin", "apple parmer"], "austin", 30.4292, -97.7096, "Apple"),
+  a("Zilker Park", ["zilker park", "barton springs"], "austin", 30.2669, -97.7729, "Zilker"),
+  a("Stanford University", ["stanford", "stanford university"], "sf_peninsula", 37.4275, -122.1697, "Stanford"),
+  a("Caltrain Menlo Park", ["caltrain menlo park", "menlo park caltrain", "menlo park station"], "sf_peninsula", 37.4545, -122.1823, "Caltrain"),
+  a("Caltrain Palo Alto", ["caltrain palo alto", "palo alto caltrain", "palo alto station"], "sf_peninsula", 37.443, -122.165, "Caltrain"),
+  a("Caltrain Redwood City", ["caltrain redwood city", "redwood city caltrain"], "sf_peninsula", 37.4855, -122.2318, "Caltrain"),
+  a("Caltrain San Mateo", ["caltrain san mateo", "san mateo caltrain"], "sf_peninsula", 37.568, -122.324, "Caltrain"),
+  a("Caltrain Mountain View", ["caltrain mountain view", "mountain view caltrain"], "sf_peninsula", 37.3946, -122.0763, "Caltrain"),
+  a("Meta (Menlo Park)", ["meta", "facebook", "meta hq", "meta menlo park"], "sf_peninsula", 37.4848, -122.1484, "Meta"),
+  a("Google (Mountain View)", ["google", "googleplex", "google mountain view"], "sf_peninsula", 37.422, -122.0841, "Google"),
   a("SFO", ["sfo", "san francisco airport", "sf airport"], "sf_peninsula", 37.6213, -122.379),
-  a("Downtown San Francisco", ["downtown sf", "downtown san francisco", "salesforce tower", "fidi", "financial district"], "sf_peninsula", 37.7897, -122.3972),
-  a("Oracle (Redwood Shores)", ["oracle", "redwood shores"], "sf_peninsula", 37.5299, -122.2655),
+  a("Downtown San Francisco", ["downtown sf", "downtown san francisco", "salesforce tower", "fidi", "financial district"], "sf_peninsula", 37.7897, -122.3972, "Downtown SF"),
+  a("Oracle (Redwood Shores)", ["oracle", "redwood shores"], "sf_peninsula", 37.5299, -122.2655, "Oracle"),
 ];
 
 export function normalizePlace(s: string): string {
