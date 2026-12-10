@@ -41,7 +41,7 @@ export function floodLabel(l: Listing): string | undefined {
 }
 
 type TagState = "yes" | "no" | "unknown";
-function tagState(l: Listing, tag: Tag): TagState {
+export function tagState(l: Listing, tag: Tag): TagState {
   const c = l.tags[tag];
   if (!c || c.status !== "ok") return "unknown";
   return c.value ? "yes" : "no";
@@ -245,7 +245,7 @@ function shortUsd(n: number): string {
  * gap is never the chip that gets cut), commute, then the rest. A card with
  * fewer than 2 gets plain facts so it never shows an empty row.
  */
-function matchChips(l: Listing, input: SearchInput, p: Plan): MatchChip[] {
+function matchChips(l: Listing, input: SearchInput, p: Plan, omit: ReadonlySet<string> = new Set()): MatchChip[] {
   const chips: MatchChip[] = [];
   const met = (field: string, label: string) => chips.push({ field, label, status: "met" });
   const rent = l.mode === "rent";
@@ -285,13 +285,28 @@ function matchChips(l: Listing, input: SearchInput, p: Plan): MatchChip[] {
 
   const clamp = (c: MatchChip): MatchChip =>
     c.label.length <= CHIP_MAX_LEN ? c : { ...c, label: c.label.slice(0, CHIP_MAX_LEN - 1).trimEnd() + "…" };
-  const out = chips.slice(0, MAX_CHIPS).map(clamp);
+  const out = chips
+    .filter((c) => !omit.has(c.field))
+    .slice(0, MAX_CHIPS)
+    .map(clamp);
   const facts: MatchChip[] = [
     { field: "fact", label: l.beds === 0 ? "Studio" : `${l.beds} bd`, status: "fact" },
     { field: "fact", label: `${l.baths} ba`, status: "fact" },
   ];
   for (const f of facts) if (out.length < 2 && !out.some((c) => c.label === f.label)) out.push(f);
   return out;
+}
+
+/**
+ * The result card's why-matched chips for a home checked against a search
+ * outside that search (compare_homes). A home can fail a filter here, for
+ * example one picked from an older search: its chip is left out, so no chip
+ * claims a match, and the filter's label comes back in `misses`.
+ */
+export function matchAgainst(l: Listing, input: SearchInput): { matched: MatchChip[]; misses: string[] } {
+  const p = plan(input, { label: input.place, status: "applied" });
+  const failed = p.filters.filter((f) => f.field !== "exclude_ids" && !f.test(l));
+  return { matched: matchChips(l, input, p, new Set(failed.map((f) => f.field))), misses: failed.map((f) => f.label) };
 }
 
 function card(l: Listing, input: SearchInput, p: Plan): HomeCard {

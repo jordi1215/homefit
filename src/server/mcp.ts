@@ -6,6 +6,7 @@ import { defaultSource, type ListingSource } from "../data/source.js";
 import { compareHomes, getHome } from "../core/home.js";
 import { estimateMonthly } from "../core/monthly.js";
 import {
+  compareInputShape,
   compareOutputShape,
   detailOutputShape,
   monthlyInputShape,
@@ -13,6 +14,7 @@ import {
   searchInputShape,
   searchOutputShape,
 } from "../core/schemas.js";
+import type { CompareOutput } from "../core/schemas.js";
 import { searchHomes, searchSummary } from "../core/search.js";
 import { WIDGET_HTML } from "../widget/html.js";
 
@@ -44,7 +46,28 @@ export const WIDGET_RESOURCE_UI_META = {
   preferredDisplayMode: "inline",
 };
 
+const usd0 = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** The text a non-widget host (or the model) reads: a verdict line per home, then the rows. */
+export function compareSummary(o: CompareOutput): string {
+  const lines = [
+    `Comparing ${o.homes.length} homes${o.data.kind === "demo" ? " (DEMO DATA: synthetic listings, not real homes)" : ""}${o.with_criteria ? ", checked against the search criteria" : ""}.`,
+  ];
+  o.homes.forEach((h, i) => {
+    const parts = [
+      `${h.verdict.label}.`,
+      `Monthly ${h.mode === "rent" ? `${usd0(h.monthly.total)} rent` : `about ${usd0(h.monthly.total)} (est.)`}.`,
+      ...h.commute.map((c) => `About ${c.minutes} min drive to ${c.to} (est.).`),
+    ];
+    if (h.matched.length) parts.push(`Matches: ${h.matched.map((c) => c.label).join(", ")}.`);
+    if (h.misses.length) parts.push(`Misses: ${h.misses.join(", ")}.`);
+    parts.push(`Gives up: ${h.give_up.join("; ")}.`);
+    lines.push(`${i + 1}. [${h.id}] ${h.address}, ${h.neighborhood}: ${parts.join(" ")}`);
+  });
+  for (const row of o.rows) lines.push(`${row.label}: ${row.values.join(" | ")}`);
+  return lines.join("\n");
+}
 
 function errorResult(message: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text: message }] };
@@ -134,26 +157,20 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
     "compare_homes",
     {
       title: "Compare homes",
-      description:
-        "Side-by-side comparison of 2 to 4 homes from search_homes results, with what each one gives up against the best in the set. Use when the user asks to compare or choose between specific homes.",
-      inputSchema: {
-        ids: z.array(z.string()).min(2).max(4).describe("2 to 4 home ids from search_homes."),
-        commute_to: z.string().optional().describe("Optional place to compare drive times to, e.g. Stanford."),
-      },
+      description: [
+        "Help the user choose between 2 to 4 homes from search_homes results: a one-line verdict per home, estimated monthly cost, drive times, and what each one gives up against the best in the set.",
+        "Use when the user asks to compare or choose between specific homes.",
+        "Pass `criteria` as the `echo` from the search the homes came from, so each home is checked against it.",
+      ].join(" "),
+      inputSchema: compareInputShape,
       outputSchema: compareOutputShape,
       annotations: { title: "Compare homes", ...READ_ONLY },
       _meta: widgetMeta("Comparing homes…", "Comparison ready"),
     },
-    async ({ ids, commute_to }) => {
-      const r = compareHomes(ids, commute_to, source);
+    async ({ ids, commute_to, criteria }) => {
+      const r = compareHomes(ids, { commuteTo: commute_to, criteria }, source);
       if (!r.ok) return errorResult(r.message);
-      const o = r.output;
-      const text = [
-        "Comparison (DEMO DATA):",
-        ...o.rows.map((row) => `${row.label}: ${row.values.join(" | ")}`),
-        ...o.homes.map((h) => `${h.address} gives up: ${h.give_up.join("; ")}`),
-      ].join("\n");
-      return { content: [{ type: "text", text }], structuredContent: o };
+      return { content: [{ type: "text", text: compareSummary(r.output) }], structuredContent: r.output };
     },
   );
 

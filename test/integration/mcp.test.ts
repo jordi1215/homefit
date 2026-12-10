@@ -146,6 +146,30 @@ describe("tools/call", () => {
     for (const h of out.homes) expect(h.give_up.length).toBeGreaterThan(0);
   });
 
+  it("compare_homes takes the search criteria and returns chips, monthly cost, commute and a verdict per home", async () => {
+    const tool = (await client.listTools()).tools.find((t) => t.name === "compare_homes")!;
+    expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual(["ids", "commute_to", "criteria"]);
+    const props = (tool.outputSchema as unknown as { properties: { homes: { items: { properties: Record<string, unknown> } } } }).properties.homes.items.properties;
+    for (const field of ["monthly", "commute", "matched", "misses", "verdict", "features"]) expect(props, field).toHaveProperty(field);
+
+    const search = await client.callTool({ name: "search_homes", arguments: { mode: "rent", place: "Austin, TX", max_price: 2600, beds_min: 2, commute: [{ to: "Downtown Austin", max_minutes: 25 }] } });
+    const found = searchOutputSchema.parse(search.structuredContent);
+    const ids = found.homes.slice(0, 3).map((h) => h.id);
+    const r = await client.callTool({ name: "compare_homes", arguments: { ids, criteria: found.echo } });
+    const out = compareOutputSchema.parse(r.structuredContent);
+    expect(out.with_criteria).toBe(true);
+    expect(new Set(out.homes.map((h) => h.verdict.label)).size).toBe(3);
+    out.homes.forEach((h, i) => {
+      expect(h.matched).toEqual(found.homes[i]!.matched);
+      expect(h.monthly.total).toBe(found.homes[i]!.price);
+      expect(h.commute).toEqual([{ to: "Downtown Austin", minutes: found.homes[i]!.commute_min![0] }]);
+    });
+    // Hosts without the widget get the verdicts and costs as text.
+    const text = (r.content as { text: string }[])[0]!.text;
+    expect(text).toMatch(/^Comparing 3 homes \(DEMO DATA: synthetic listings, not real homes\), checked against the search criteria\./);
+    for (const h of out.homes) expect(text).toContain(`[${h.id}] ${h.address}, ${h.neighborhood}: ${h.verdict.label}. Monthly $${h.monthly.total.toLocaleString("en-US")} rent.`);
+  });
+
   it("estimate_monthly_cost itemizes and labels its assumptions", async () => {
     const r = await client.callTool({ name: "estimate_monthly_cost", arguments: { price: 500_000, down_pct: 20, rate_pct: 6, state: "TX", hoa_monthly: 100 } });
     expect(r.structuredContent).toMatchObject({ total: 3481.54, loan_amount: 400_000 });

@@ -12,6 +12,9 @@ export const TAGS = [
   "cat_ok",
 ] as const;
 export type Tag = (typeof TAGS)[number];
+/** Tags that only mean something for rentals, and only for sales. */
+export const RENT_ONLY: Tag[] = ["dog_ok", "cat_ok"];
+export const BUY_ONLY: Tag[] = ["no_hoa", "new_roof"];
 
 export const PROPERTY_TYPES = ["house", "condo", "townhouse", "apartment"] as const;
 export type PropertyType = (typeof PROPERTY_TYPES)[number];

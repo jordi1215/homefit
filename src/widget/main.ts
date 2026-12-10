@@ -72,14 +72,17 @@ const host = {
     }
     render();
   },
-  /** Tell the model which home is open, so "this one" resolves. */
-  setOpenHome(home: { id: string; address: string } | null): void {
+  /** Tell the model what the widget shows, so "this one" and "these" resolve. */
+  setContext(text: string, structured: Record<string, unknown>): void {
     if (bridge === "mcp-apps" && app) {
-      const text = home ? `The user opened ${home.address} (id ${home.id}) in the HomeFit widget.` : "The user went back to the HomeFit results list.";
-      app.updateModelContext({ content: [{ type: "text", text }], structuredContent: { open_home: home?.id ?? null } }).catch(() => {});
+      app.updateModelContext({ content: [{ type: "text", text }], structuredContent: structured }).catch(() => {});
       return;
     }
-    legacy()?.setWidgetState?.({ open_home: home?.id ?? null });
+    legacy()?.setWidgetState?.(structured);
+  },
+  setOpenHome(home: { id: string; address: string } | null): void {
+    const text = home ? `The user opened ${home.address} (id ${home.id}) in the HomeFit widget.` : "The user went back to the HomeFit results list.";
+    host.setContext(text, { open_home: home?.id ?? null });
   },
 };
 
@@ -135,6 +138,23 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<vo
     state.error = "That didn't load. Try again or ask in the chat.";
     render();
   }
+}
+
+/**
+ * Opens the compare view for these homes with the search's criteria, so each
+ * column gets its card's chips. A host that can't call tools gets the request
+ * as a chat message instead.
+ */
+function compare(o: SearchOutput, homes: HomeCard[], fallback: string): void {
+  if (!host.canCallTools()) {
+    host.sendMessage(fallback);
+    return;
+  }
+  host.setContext(
+    "The user is comparing " + homes.map((x) => x.address + " (id " + x.id + ")").join(", ") + " in the HomeFit widget.",
+    { compare: homes.map((x) => x.id) },
+  );
+  void callTool("compare_homes", { ids: homes.map((x) => x.id), criteria: o.echo });
 }
 
 /* ---------- formatting ---------- */
@@ -232,13 +252,21 @@ function renderResults(o: SearchOutput): string {
 function whyChips(o: SearchOutput, home: HomeCard, card: number): string {
   // A result from a server older than the chips has none; show the first reason instead.
   if (!home.matched?.length) return home.why_match[0] ? '<div class="why">' + esc(home.why_match[0]) + "</div>" : "";
+  return chipList(home.matched, (c, j) => {
+    const tap = chipTap(o, home, c);
+    return tap && { key: card + ":" + j, kind: tap.kind, label: tap.label };
+  });
+}
+
+/** A row of why-matched chips. A chip with a tap becomes a button. Result cards and compare columns share it. */
+function chipList(chips: MatchChip[], tapFor?: (c: MatchChip, j: number) => { key: string; kind: string; label: string } | undefined): string {
   let h = '<ul class="mchips" data-testid="why-chips" aria-label="Why it matched">';
-  home.matched.forEach((c, j) => {
+  chips.forEach((c, j) => {
     const text = c.label + (c.status === "met" ? " ✓" : "");
     const chip = '<span class="mchip ' + esc(c.status) + '" data-field="' + esc(c.field) + '">' + esc(text) + "</span>";
-    const tap = chipTap(o, home, c);
+    const tap = tapFor?.(c, j);
     h += tap
-      ? '<li><button class="mtap" data-mchip="' + card + ":" + j + '" data-tap="' + tap.kind + '" aria-label="' + esc(text + ". " + tap.label) + '">' + chip + "</button></li>"
+      ? '<li><button class="mtap" data-mchip="' + esc(tap.key) + '" data-tap="' + esc(tap.kind) + '" aria-label="' + esc(text + ". " + tap.label) + '">' + chip + "</button></li>"
       : "<li>" + chip + "</li>";
   });
   return h + "</ul>";
@@ -476,10 +504,77 @@ function renderDetail(o: DetailOutput): string {
   return h;
 }
 
+/** "$2,450/mo rent" or "~$3,606/mo est." with what the estimate covers. */
+function monthlyLine(x: CompareHome): string {
+  if (x.mode === "rent") return usd(x.monthly.total) + "/mo";
+  return "~" + usd(x.monthly.total) + "/mo";
+}
+function monthlyNote(x: CompareHome): string {
+  if (x.mode === "rent") return "rent as listed";
+  const has = (k: string) => (x.monthly.parts[k] ?? 0) > 0;
+  const parts = ["mortgage at 20% down", "tax", "insurance"];
+  if (has("pmi")) parts.push("PMI");
+  if (has("hoa")) parts.push("HOA");
+  return "est. " + parts.join(", ");
+}
+
+type CompareHome = CompareOutput["homes"][number];
+type CompareFollowUp = { kind: "tour" | "more-like"; label: string; message: string };
+
+/** Next steps under the compare view, built from the homes on screen. */
+function compareFollowUps(o: CompareOutput): CompareFollowUp[] {
+  const out: CompareFollowUp[] = [];
+  const [first, second] = o.homes;
+  if (first) {
+    const gaps = first.matched.flatMap((c) => {
+      if (c.status !== "not_stated") return [];
+      const tag = chipTag(c.field);
+      return tag ? [CONFIRM[tag]] : c.field === "sqft_min" ? ["the square footage"] : c.field === "avoid_flood_zone" ? ["the flood zone"] : [];
+    });
+    out.push({
+      kind: "tour",
+      label: "Tour-ready checklist for #1",
+      message:
+        "Make a tour-ready checklist for " + first.address + " (" + first.id + "): what to check in person and what to ask " +
+        (first.mode === "rent" ? "before applying" : "before making an offer") + "." +
+        (gaps.length ? " The listing doesn't confirm " + gaps.join(" or ") + "." : ""),
+    });
+  }
+  if (second) {
+    const traits = [
+      (second.beds === 0 ? "studio" : second.beds + " bd") + " " + second.propertyType + " in " + second.neighborhood + ", " + second.city,
+      (second.mode === "rent" ? "" : "about ") + usd(second.monthly.total) + "/mo",
+    ];
+    if (second.features.length) traits.push("with " + second.features.slice(0, 2).map((f) => f.toLowerCase()).join(" and "));
+    out.push({
+      kind: "more-like",
+      label: "Show more like #2",
+      message: "Show more homes like " + second.address + " (" + second.id + "): " + traits.join(", ") + ".",
+    });
+  }
+  return out;
+}
+
 function renderCompare(o: CompareOutput): string {
   let h = (state.results ? '<button data-act="back">← Back to results</button>' : "") + header(o, "Compare " + o.homes.length + " homes");
+  h += '<div class="sub">' + (o.with_criteria ? "Checked against your search · " : "") + "data as of " + esc(seen(o.data.asOf)) + "</div>";
+  h += '<div class="cmp" data-testid="compare-homes">';
+  o.homes.forEach((x, i) => {
+    h +=
+      '<article class="ccol" data-compare="' + esc(x.id) + '">' +
+      '<div class="caddr"><span class="rank">#' + (i + 1) + "</span> " + esc(x.address) + "</div>" +
+      '<div class="facts">' + esc(x.neighborhood) + " · " + esc(bedsText(x)) + "</div>" +
+      '<div class="verdict" data-testid="verdict" data-basis="' + esc(x.verdict.basis) + '">' + esc(x.verdict.label) + "</div>" +
+      '<div class="cost" data-testid="monthly"><b>' + esc(monthlyLine(x)) + '</b> <span class="sub">' + esc(monthlyNote(x)) + "</span></div>";
+    for (const c of x.commute) h += '<div class="facts" data-testid="commute">~' + c.minutes + " min drive to " + esc(c.to) + " (est.)</div>";
+    if (x.matched.length) h += chipList(x.matched);
+    if (x.misses.length) h += '<div class="watch" data-testid="misses">Misses: ' + x.misses.map(esc).join(", ") + "</div>";
+    h += '<div class="giveup"><b>Gives up:</b> ' + x.give_up.map(esc).join("; ") + "</div>";
+    h += '<div class="meta">' + esc(o.data.label) + "</div></article>";
+  });
+  h += "</div>";
   h += '<div class="scroll"><table data-testid="compare"><thead><tr><th></th>';
-  for (const x of o.homes) h += "<th>" + esc(x.address) + '<div class="sub">' + esc(x.neighborhood) + "</div></th>";
+  o.homes.forEach((_, i) => (h += "<th>#" + (i + 1) + "</th>"));
   h += "</tr></thead><tbody>";
   for (const r of o.rows) {
     h += "<tr><th>" + esc(r.label) + "</th>";
@@ -488,9 +583,13 @@ function renderCompare(o: CompareOutput): string {
     });
     h += "</tr>";
   }
-  h += "<tr><th>What you give up</th>";
-  for (const x of o.homes) h += "<td>" + x.give_up.map(esc).join("<br>") + "</td>";
-  h += "</tr></tbody></table></div>";
+  h += "</tbody></table></div>";
+  const next = compareFollowUps(o);
+  if (next.length) {
+    h += '<div class="next" data-testid="compare-follow-ups">';
+    next.forEach((f, i) => (h += '<button data-cfollow="' + i + '" data-kind="' + f.kind + '">' + esc(f.label) + "</button>"));
+    h += "</div>";
+  }
   return h;
 }
 
@@ -554,6 +653,13 @@ root.addEventListener("click", (e) => {
   const follow = t.getAttribute("data-follow");
   if (follow !== null && o?.view === "results") {
     const f = followUps(o)[Number(follow)];
+    if (f?.kind === "compare-top") compare(o, o.homes.slice(0, 3), f.message);
+    else if (f) host.sendMessage(f.message);
+    return;
+  }
+  const cfollow = t.getAttribute("data-cfollow");
+  if (cfollow !== null && o?.view === "compare") {
+    const f = compareFollowUps(o)[Number(cfollow)];
     if (f) host.sendMessage(f.message);
     return;
   }
@@ -578,8 +684,9 @@ root.addEventListener("click", (e) => {
       void host.requestDisplayMode("fullscreen");
       break;
     case "compare": {
-      const picked = state.results?.homes.filter((x) => state.selected.includes(x.id)) ?? [];
-      host.sendMessage("Compare " + picked.map((x) => x.address + " (" + x.id + ")").join(" and ") + ".");
+      const r = state.results;
+      const picked = r?.homes.filter((x) => state.selected.includes(x.id)) ?? [];
+      if (r) compare(r, picked, "Compare " + picked.map((x) => x.address + " (" + x.id + ")").join(" and ") + ".");
       break;
     }
     case "others":

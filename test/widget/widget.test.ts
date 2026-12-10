@@ -9,7 +9,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium, type Browser, type FrameLocator, type Page } from "playwright";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { SearchOutput } from "../../src/core/schemas.js";
+import { compareOutputSchema, type SearchOutput } from "../../src/core/schemas.js";
 import { startHarness, type Harness } from "../../harness/server.js";
 
 type HostCall = { type: string; name?: string; args?: Record<string, unknown>; text?: string; role?: string; mode?: string; structuredContent?: unknown; state?: unknown };
@@ -111,14 +111,22 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     const buttons = widget.locator("[data-testid=follow-ups] button");
     await expect(buttons.allInnerTexts()).resolves.toEqual(["Show cheaper", "Compare top 3"]);
     await widget.locator("[data-kind=cheaper]").click();
-    await widget.locator("[data-kind=compare-top]").click();
-    await expect.poll(async () => (await hostCalls()).filter((c) => c.type === "message").length).toBe(2);
-    const [cheaper, compare] = (await hostCalls()).filter((c) => c.type === "message");
+    await expect.poll(async () => (await messages()).length).toBe(1);
+    const [cheaper] = await messages();
     expect(cheaper!.role).toBe("user");
     // 90% of the $2,600 cap, rounded down to $50.
     expect(cheaper!.text).toBe("Show me cheaper homes in Austin, TX: same criteria, but rent up to $2,300/mo instead of $2,600/mo.");
-    const top3 = (harness.toolResult.structuredContent as SearchOutput).homes.slice(0, 3);
-    expect(compare!.text).toBe(`Compare the top 3 homes: ${top3.map((h) => `${h.address} (${h.id})`).join(", ")}.`);
+  });
+
+  it("'Compare top 3' calls compare_homes with the search's criteria and tells the model what is open", async () => {
+    const out = harness.toolResult.structuredContent as SearchOutput;
+    const ids = out.homes.slice(0, 3).map((h) => h.id);
+    await widget.locator("[data-kind=compare-top]").click();
+    await widget.locator("[data-testid=compare-homes]").waitFor();
+    const calls = await hostCalls();
+    expect(calls.filter((c) => c.type === "callTool")).toEqual([{ type: "callTool", name: "compare_homes", args: { ids, criteria: out.echo } }]);
+    expect(calls.filter((c) => c.type === "modelContext").at(-1)?.structuredContent).toEqual({ compare: ids });
+    expect(await messages()).toEqual([]);
   });
 
   it("asks about the home when a 'not stated' chip is tapped", async () => {
@@ -197,18 +205,17 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  it("sends a ui/message to compare two selected homes", async () => {
+  it("'Compare selected' calls compare_homes for the two picked homes with the search's criteria", async () => {
     const compare = widget.locator("[data-act=compare]");
     await expect(compare.isDisabled()).resolves.toBe(true);
-    const ids = await widget.locator("[data-pick]").evaluateAll((els) => els.slice(0, 2).map((e) => e.getAttribute("data-pick")));
-    await widget.locator("[data-pick]").nth(0).check();
+    const ids = await widget.locator("[data-pick]").evaluateAll((els) => [els[1], els[3]].map((e) => e!.getAttribute("data-pick")));
     await widget.locator("[data-pick]").nth(1).check();
+    await widget.locator("[data-pick]").nth(3).check();
     await compare.click();
-    await expect.poll(async () => (await hostCalls()).filter((c) => c.type === "message").length).toBe(1);
-    const msg = (await hostCalls()).find((c) => c.type === "message")!;
-    expect(msg.role).toBe("user");
-    expect(msg.text).toContain(ids[0]);
-    expect(msg.text).toContain(ids[1]);
+    await widget.locator("[data-testid=compare-homes]").waitFor();
+    const echo = (harness.toolResult.structuredContent as SearchOutput).echo;
+    expect((await hostCalls()).filter((c) => c.type === "callTool")).toEqual([{ type: "callTool", name: "compare_homes", args: { ids, criteria: echo } }]);
+    await expect(widget.locator("[data-compare]").evaluateAll((els) => els.map((e) => e.getAttribute("data-compare")))).resolves.toEqual(ids);
   });
 
   it("requests fullscreen and shows a pin map of six pins", async () => {
@@ -251,14 +258,65 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  it("renders the compare view when the host delivers a compare_homes result", async () => {
-    const homes = (harness.toolResult.structuredContent as { homes: { id: string }[] }).homes;
-    const r = await harness.client.callTool({ name: "compare_homes", arguments: { ids: homes.slice(0, 3).map((h) => h.id), commute_to: "UT Austin" } });
-    await page.evaluate((res) => (window as unknown as { __deliver: (x: unknown) => Promise<void> }).__deliver(res), r);
-    await widget.locator("[data-testid=compare]").waitFor();
-    await expect(widget.locator("[data-testid=compare] thead th").count()).resolves.toBe(4);
-    await expect(widget.locator("text=What you give up").count()).resolves.toBe(1);
+  it("shows each home's verdict, monthly cost and why-matched chips in the compare view", async () => {
+    const out = harness.toolResult.structuredContent as SearchOutput;
+    await widget.locator("[data-kind=compare-top]").click();
+    await widget.locator("[data-testid=compare-homes]").waitFor();
+    const expected = compareOutputSchema.parse(
+      (await harness.client.callTool({ name: "compare_homes", arguments: { ids: out.homes.slice(0, 3).map((h) => h.id), criteria: out.echo } })).structuredContent,
+    );
+    const cols = widget.locator("[data-compare]");
+    await expect(cols.count()).resolves.toBe(3);
+    await expect(widget.locator("[data-testid=verdict]").allInnerTexts()).resolves.toEqual([
+      "Best for lowest monthly cost: $1,600/mo",
+      "No clear edge here: 2 bd, $2,375/mo",
+      "Best for single-story living: the only listing that confirms it",
+    ]);
+    await expect(widget.locator("[data-testid=monthly]").allInnerTexts()).resolves.toEqual(["$1,600/mo rent as listed", "$2,375/mo rent as listed", "$1,725/mo rent as listed"]);
+    for (const [i, h] of expected.homes.entries()) {
+      // The same chips as the home's result card.
+      expect(h.matched).toEqual(out.homes[i]!.matched);
+      await expect(cols.nth(i).locator(".mchip").allInnerTexts()).resolves.toEqual(h.matched.map((c) => (c.status === "met" ? `${c.label} ✓` : c.label)));
+      await expect(cols.nth(i).locator(".caddr").innerText()).resolves.toBe(`#${i + 1} ${h.address}`);
+      await expect(cols.nth(i).locator(".meta").innerText()).resolves.toBe("Demo data, not for sale");
+    }
+    // Compare chips are not buttons: their taps belong to the results list.
+    await expect(widget.locator("[data-compare] button").count()).resolves.toBe(0);
+    await expect(widget.locator("[data-testid=compare] thead th").allInnerTexts()).resolves.toEqual(["", "#1", "#2", "#3"]);
     await page.screenshot({ path: new URL("compare-900.png", SCREENS).pathname, fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("sends the exact follow-up messages under the compare view", async () => {
+    await widget.locator("[data-kind=compare-top]").click();
+    await widget.locator("[data-testid=compare-homes]").waitFor();
+    const buttons = widget.locator("[data-testid=compare-follow-ups] button");
+    await expect(buttons.allInnerTexts()).resolves.toEqual(["Tour-ready checklist for #1", "Show more like #2"]);
+    // Same look as the results follow-up row.
+    await expect(widget.locator("[data-testid=compare-follow-ups]").getAttribute("class")).resolves.toBe("next");
+    await widget.locator("[data-kind=tour]").click();
+    await widget.locator("[data-kind=more-like]").click();
+    await expect.poll(async () => (await messages()).map((m) => [m.role, m.text])).toEqual([
+      [
+        "user",
+        "Make a tour-ready checklist for 1030 Sunrise Rd (atx-rent-033): what to check in person and what to ask before applying. The listing doesn't confirm that dogs are allowed.",
+      ],
+      [
+        "user",
+        "Show more homes like 465 Monroe St #318 (atx-rent-006): 2 bd apartment in Travis Heights, Austin, $2,375/mo, with in-unit laundry and dogs allowed.",
+      ],
+    ]);
+  });
+
+  it("renders a compare result without criteria: no chips, drive times from commute_to", async () => {
+    const homes = (harness.toolResult.structuredContent as SearchOutput).homes;
+    const r = await harness.client.callTool({ name: "compare_homes", arguments: { ids: homes.slice(0, 2).map((h) => h.id), commute_to: "UT Austin" } });
+    await page.evaluate((res) => (window as unknown as { __deliver: (x: unknown) => Promise<void> }).__deliver(res), r);
+    await widget.locator("[data-testid=compare-homes]").waitFor();
+    await expect(widget.locator("[data-compare] .mchip").count()).resolves.toBe(0);
+    await expect(widget.locator("[data-testid=verdict]").count()).resolves.toBe(2);
+    for (const t of await widget.locator("[data-testid=commute]").allInnerTexts()) expect(t).toMatch(/^~\d+ min drive to UT Austin \(est\.\)$/);
+    await expect(widget.locator("[data-testid=commute]").count()).resolves.toBe(2);
     expect(consoleErrors).toEqual([]);
   });
 });
@@ -334,6 +392,30 @@ describe("screenshots", () => {
   });
 });
 
+describe("compare at 400 px", () => {
+  it("stacks the homes in one column and clips no text", async () => {
+    const p = await openHost(400, 2);
+    const w = p.frameLocator("#widget");
+    await w.locator("[data-kind=compare-top]").click();
+    await w.locator("[data-testid=compare-homes]").waitFor();
+    const xs = await w.locator("[data-compare]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().x));
+    expect(xs).toHaveLength(3);
+    expect(new Set(xs).size).toBe(1);
+    // Nothing inside a column is wider than its box, and the page itself doesn't scroll sideways.
+    const overflow = await w.locator("[data-compare], [data-compare] *").evaluateAll((els) =>
+      els.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map((e) => e.className + ": " + (e.textContent ?? "").slice(0, 40)),
+    );
+    expect(overflow).toEqual([]);
+    await expect(w.locator("body").evaluate((b) => b.scrollWidth <= window.innerWidth)).resolves.toBe(true);
+    // The side-by-side rows scroll inside their own box rather than being cut off.
+    await expect(w.locator(".scroll").evaluate((e) => getComputedStyle(e).overflowX)).resolves.toBe("auto");
+    for (const v of await w.locator("[data-testid=verdict]").allInnerTexts()) expect(v.length).toBeGreaterThan(10);
+    await p.screenshot({ path: new URL("compare-400.png", SCREENS).pathname, fullPage: true });
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+});
+
 describe("legacy fallback (window.openai, no MCP Apps host)", () => {
   it("renders from window.openai.toolOutput and calls tools through window.openai", async () => {
     const p = await browser.newPage({ viewport: { width: 900, height: 900 } });
@@ -353,6 +435,25 @@ describe("legacy fallback (window.openai, no MCP Apps host)", () => {
     await p.locator("[data-kind=cheaper]").click();
     expect((await hostCalls(p)).filter((c) => c.type === "message").map((c) => c.text)).toEqual([
       "Show me cheaper homes in Austin, TX: same criteria, but rent up to $2,300/mo instead of $2,600/mo.",
+    ]);
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+
+  it("compares through window.openai.callTool and sends a compare follow-up through sendFollowUpMessage", async () => {
+    const p = await browser.newPage({ viewport: { width: 900, height: 900 } });
+    trackErrors(p);
+    await p.goto(`${harness.url}legacy`);
+    await p.locator("[data-card]").first().waitFor();
+    const out = harness.toolResult.structuredContent as SearchOutput;
+    await p.locator("[data-kind=compare-top]").click();
+    await p.locator("[data-testid=compare-homes]").waitFor();
+    const calls = await hostCalls(p);
+    expect(calls).toContainEqual({ type: "callTool", name: "compare_homes", args: { ids: out.homes.slice(0, 3).map((h) => h.id), criteria: out.echo } });
+    await expect(p.locator("[data-testid=verdict]").count()).resolves.toBe(3);
+    await p.locator("[data-kind=more-like]").click();
+    expect((await messages(p)).map((m) => m.text)).toEqual([
+      "Show more homes like 465 Monroe St #318 (atx-rent-006): 2 bd apartment in Travis Heights, Austin, $2,375/mo, with in-unit laundry and dogs allowed.",
     ]);
     expect(consoleErrors).toEqual([]);
     await p.close();
