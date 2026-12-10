@@ -594,7 +594,9 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
 
 /**
  * The drop that adds the most matches: one criterion if any single drop adds a
- * home, else the best pair. Ties keep the receipt's order.
+ * home, else the best pair. Ties keep the receipt's order. With must_have_strict
+ * on, dropping strict comes first whenever it adds a home: it keeps every
+ * must-have and only lets in homes that don't say.
  */
 function relax(
   p: Plan,
@@ -610,7 +612,9 @@ function relax(
     const adds = gain(drops);
     if (adds > 0 && (!best || adds > best.adds)) best = { drops, adds };
   };
-  for (const f of droppable) consider([f]);
+  const strict = droppable.find((f) => f.field === STRICT);
+  if (strict) consider([strict]);
+  if (!best) for (const f of droppable) consider([f]);
   if (!best) droppable.forEach((f, i) => droppable.slice(i + 1).forEach((g) => consider([f, g])));
   if (!best) return undefined;
   const [first, second] = best.drops;
@@ -693,7 +697,8 @@ export function searchSummary(o: SearchOutput): string {
   if (o.hidden_stale) lines.push(`Hid ${o.hidden_stale} listing${o.hidden_stale === 1 ? "" : "s"} not seen in ${STALE_DAYS}+ days.`);
   if (o.relaxation) {
     const r = o.relaxation;
-    lines.push(`Dropping "${r.drop}"${r.also ? ` and "${r.also.drop}"` : ""} would add ${r.adds}.`);
+    const what = r.field === STRICT && !r.also ? "Allowing homes that don't say" : `Dropping "${r.drop}"${r.also ? ` and "${r.also.drop}"` : ""}`;
+    lines.push(`${what} would add ${r.adds}.`);
   }
   if (o.nearby) lines.push(`${o.nearby.label} has ${o.nearby.matches} that fit${o.nearby.matches === 1 ? "s" : ""} the same search.`);
   o.homes.forEach((h, i) => {

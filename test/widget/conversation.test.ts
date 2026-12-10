@@ -7,10 +7,9 @@
  * test: it calls search_homes with the last search's echo and the new cap,
  * as ChatGPT would, then delivers the result back into the same widget.
  *
- * Only one Austin rental in the demo data confirms a fenced yard, so the
- * strict ("confirmed only") re-run leaves one home and no "Compare top 3".
- * That turn runs as its own branch; compare and the tour checklist run on the
- * main path.
+ * Four Austin rentals at $2,500 or less with 2+ bd confirm a fenced yard, so
+ * the strict ("confirmed only") re-run still offers "Compare top 3". That turn
+ * runs as its own branch; the tour checklist runs on the main path.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { chromium, type Browser, type FrameLocator, type Page } from "playwright";
@@ -61,11 +60,12 @@ async function modelSearches(p: Page, args: Record<string, unknown>): Promise<Se
 }
 
 describe("turn 1: search_homes rent Austin, max $2,500, 2+ beds, must have a fenced yard", () => {
-  it("renders six homes whose criteria echo the request, most with the yard not stated", () => {
+  it("renders six homes whose criteria echo the request, confirmed yards first", () => {
     const out = searchOutputSchema.parse(harness.toolResult.structuredContent);
     expect(out.echo).toEqual(TURN_1);
     expect(out.homes).toHaveLength(6);
-    expect(out.homes.filter((h) => h.matched.some((c) => c.field === "must_have:fenced_yard" && c.status === "not_stated"))).toHaveLength(5);
+    expect(out.homes.filter((h) => h.matched.some((c) => c.field === "must_have:fenced_yard" && c.status === "not_stated"))).toHaveLength(2);
+    expect(out.homes.slice(0, 4).map((h) => h.matched.find((c) => c.field === "must_have:fenced_yard")?.status)).toEqual(["met", "met", "met", "met"]);
   });
 });
 
@@ -105,21 +105,21 @@ describe("main path: turn 1 → Show cheaper → Compare top 3 → Tour-ready ch
     await widget.locator("[data-kind=tour]").click();
     await expect.poll(async () => (await of(page, "message")).map((m) => [m.role, m.text])).toEqual([
       ["user", CHEAPER_MESSAGE],
-      ["user", "Make a tour-ready checklist for 1030 Sunrise Rd (atx-rent-033): what to check in person and what to ask before applying."],
+      ["user", "Make a tour-ready checklist for 204 Justin Ln (atx-rent-039): what to check in person and what to ask before applying."],
     ]);
-    expect(compared.homes[0]!.id).toBe("atx-rent-033");
+    expect(compared.homes[0]!.id).toBe("atx-rent-039");
     expect(await of(page, "callTool")).toHaveLength(1);
     expect(errors).toEqual([]);
     await page.close();
   });
 });
 
-describe("strict branch: tap a 'yard: not stated' chip, then Show cheaper", () => {
-  it("re-runs confirmed-only over tools/call and keeps strict set through the cheaper search", async () => {
+describe("strict branch: tap a 'yard: not stated' chip, Compare top 3, then Show cheaper", () => {
+  it("re-runs confirmed-only over tools/call, offers compare on the confirmed homes, and keeps strict set through the cheaper search", async () => {
     const { page, widget, errors } = await open();
 
-    // Turn 2: card 2 (3932 Bullard Dr #215) doesn't say whether it has a fenced yard.
-    const chip = widget.locator("[data-card]").nth(1).locator('button.mtap:has(.mchip[data-field="must_have:fenced_yard"])');
+    // Turn 2: card 5 (3932 Bullard Dr #215) doesn't say whether it has a fenced yard.
+    const chip = widget.locator("[data-card]").nth(4).locator('button.mtap:has(.mchip[data-field="must_have:fenced_yard"])');
     await expect(chip.innerText()).resolves.toBe("yard: not stated");
     await chip.click();
     const strict = { ...TURN_1, must_have_strict: true };
@@ -127,20 +127,34 @@ describe("strict branch: tap a 'yard: not stated' chip, then Show cheaper", () =
     expect((await of(page, "modelContext")).at(-1)?.structuredContent).toEqual({ search: strict });
     expect(await of(page, "message")).toEqual([]);
     await expect.poll(() => widget.locator("[data-testid=receipt]").innerText()).toContain("(confirmed only)");
-    await expect(widget.locator("[data-card]").count()).resolves.toBe(1);
+    const strictResult = searchOutputSchema.parse((await harness.client.callTool({ name: "search_homes", arguments: strict })).structuredContent);
+    expect(strictResult.homes.length).toBeGreaterThanOrEqual(3);
+    await expect(widget.locator("[data-card]").count()).resolves.toBe(strictResult.homes.length);
     await expect(widget.locator(".mchip.not_stated").count()).resolves.toBe(0);
-    // One home left, so no compare; the widget offers to drop the yard instead.
-    await expect(followUps(widget)).resolves.toEqual(["Show cheaper", "Drop the “Fenced yard” filter"]);
+    // Enough confirmed homes to compare, so no relaxation.
+    await expect(followUps(widget)).resolves.toEqual(["Show cheaper", "Compare top 3"]);
 
-    // Turn 3 on the strict results: same message, and the model keeps strict on.
+    // Turn 3: "Compare top 3" calls compare_homes with the strict search's echo.
+    const ids = strictResult.homes.slice(0, 3).map((h) => h.id);
+    await widget.locator("[data-kind=compare-top]").click();
+    await widget.locator("[data-testid=compare-homes]").waitFor();
+    expect(await of(page, "callTool")).toEqual([
+      { type: "callTool", name: "search_homes", args: strict },
+      { type: "callTool", name: "compare_homes", args: { ids, criteria: strict } },
+    ]);
+    expect((await of(page, "modelContext")).at(-1)?.structuredContent).toEqual({ compare: ids });
+    await expect(widget.locator("[data-compare]").evaluateAll((els) => els.map((e) => e.getAttribute("data-compare")))).resolves.toEqual(ids);
+
+    // Turn 4: back to the strict results; "Show cheaper" sends the same message, and the model keeps strict on.
+    await widget.locator("[data-act=back]").click();
     await widget.locator("[data-kind=cheaper]").click();
     await expect.poll(async () => (await of(page, "message")).map((m) => m.text)).toEqual([CHEAPER_MESSAGE]);
-    const strictResult = searchOutputSchema.parse((await harness.client.callTool({ name: "search_homes", arguments: strict })).structuredContent);
     const cheaper = await modelSearches(page, { ...strictResult.echo, max_price: 2250 });
     expect(cheaper.echo).toEqual({ ...strict, max_price: 2250 });
-    await expect.poll(() => widget.locator(".sub").first().innerText()).toMatch(/^1 match/);
+    await expect.poll(() => widget.locator(".sub").first().innerText()).toMatch(/^3 matches/);
     await expect(widget.locator("[data-testid=receipt]").innerText()).resolves.toContain("(confirmed only)");
-    expect(cheaper.homes.map((h) => h.id)).toEqual(["atx-rent-033"]);
+    expect(cheaper.homes.map((h) => h.id)).toEqual(["atx-rent-039", "atx-rent-033", "atx-rent-037"]);
+    await expect(followUps(widget)).resolves.toEqual(["Show cheaper", "Compare top 3"]);
     expect(errors).toEqual([]);
     await page.close();
   });

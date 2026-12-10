@@ -1,5 +1,5 @@
 /**
- * Builds data/demo-listings.json: about 120 synthetic listings in Austin and
+ * Builds data/demo-listings.json: 123 synthetic listings in Austin and
  * the SF Peninsula. Fixed seed, so the output is the same on every run.
  *
  *   npm run data:generate
@@ -103,10 +103,13 @@ function tagsFor(mode: Mode, type: PropertyType, beds: number, hoa: number | und
   return tags;
 }
 
-function makeListing(hood: Neighborhood, mode: Mode, seq: number): Listing {
+/** A listing whose type and bed count are set, not drawn. It is never stale. */
+type Fixed = { type: PropertyType; beds: number };
+
+function makeListing(hood: Neighborhood, mode: Mode, seq: number, fixed?: Fixed): Listing {
   const metro = METROS[hood.metro];
-  const type = propertyTypeFor(mode, hood);
-  const beds = bedsFor(type);
+  const type = fixed?.type ?? propertyTypeFor(mode, hood);
+  const beds = fixed?.beds ?? bedsFor(type);
   const baths = Math.max(1, Math.min(beds, roundTo(beds * between(0.6, 1.05), 0.5)));
   const nominalSqft = Math.round(NOMINAL_SQFT[beds]! * between(0.85, 1.18) * (type === "house" ? 1.08 : 0.95));
   const sqft = chance(0.9) ? roundTo(nominalSqft, 10) : undefined;
@@ -129,7 +132,7 @@ function makeListing(hood: Neighborhood, mode: Mode, seq: number): Listing {
     price = roundTo(metro.baseRent[beds]! * hood.rentFactor * typeFactor * between(0.88, 1.12), 25);
   }
 
-  const stale = chance(0.08);
+  const stale = !fixed && chance(0.08);
   const lastSeenDate = daysBefore(AS_OF, stale ? int(15, 40) : int(0, 6));
   const daysOnMarket = mode === "rent" ? int(1, 45) : Math.round(2 + 110 * rand() ** 2);
 
@@ -166,6 +169,12 @@ function makeListing(hood: Neighborhood, mode: Mode, seq: number): Listing {
   };
 }
 
+const YARD_RENTALS: [string, PropertyType, number][] = [
+  ["Pflugerville", "house", 2],
+  ["Round Rock", "house", 3],
+  ["Crestview", "townhouse", 2],
+];
+
 export function generate(): Listing[] {
   const listings: Listing[] = [];
   const seq = { "atx-rent": 0, "atx-buy": 0, "sfp-rent": 0, "sfp-buy": 0 } as Record<string, number>;
@@ -179,6 +188,15 @@ export function generate(): Listing[] {
       listings.push(makeListing(hood, mode, seq[key]!));
     }
   });
+  // Austin rentals at or under $2,500 whose listing states a fenced yard, so a
+  // confirmed-only yard search has enough homes to compare. Added after the
+  // seeded loop so the listings above stay the same.
+  for (const [name, type, beds] of YARD_RENTALS) {
+    const hood = NEIGHBORHOODS.find((h) => h.name === name)!;
+    const l = makeListing(hood, "rent", ++seq["atx-rent"]!, { type, beds });
+    l.tags.fenced_yard = known(true);
+    listings.push(l);
+  }
   return listings;
 }
 

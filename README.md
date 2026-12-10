@@ -2,13 +2,13 @@
 
 A ChatGPT app (an MCP Apps server, the standard OpenAI Apps/Plugins build on) that finds homes to rent or buy and accounts for every criterion you give it. Each search returns a receipt that marks each ask as applied, approximated, not checked, or declined. Each card says why the home fits and what to watch out for.
 
-> **Demo data.** v1 runs on 120 synthetic listings in Austin, TX and the SF Peninsula, CA. They are not real homes and not for sale or rent. Every card and every tool response says so. No keyless US listings API exists, and this build uses no keys or sign-ups. A licensed feed plugs in behind the `ListingSource` interface in [`src/data/source.ts`](src/data/source.ts). Flood zones come from a demo table, not a FEMA check.
+> **Demo data.** v1 runs on 123 synthetic listings in Austin, TX and the SF Peninsula, CA. They are not real homes and not for sale or rent. Every card and every tool response says so. No keyless US listings API exists, and this build uses no keys or sign-ups. A licensed feed plugs in behind the `ListingSource` interface in [`src/data/source.ts`](src/data/source.ts). Flood zones come from a demo table, not a FEMA check.
 
 ![Results at phone width](docs/screens/results-390.png)
 
 ## For reviewers
 
-HomeFit is a ChatGPT app for finding a home to rent or buy in the US. You describe what you want in chat; ChatGPT calls the `search_homes` tool, and a widget shows the matching homes, a receipt of how each ask was handled, and follow-ups (cheaper, compare, tour checklist). All listings are synthetic demo data: 120 made-up homes in Austin, TX and the SF Peninsula, CA. None are real or available.
+HomeFit is a ChatGPT app for finding a home to rent or buy in the US. You describe what you want in chat; ChatGPT calls the `search_homes` tool, and a widget shows the matching homes, a receipt of how each ask was handled, and follow-ups (cheaper, compare, tour checklist). All listings are synthetic demo data: 123 made-up homes in Austin, TX and the SF Peninsula, CA. None are real or available.
 
 **Live MCP server:** `https://homefit-theta.vercel.app/mcp` (Streamable HTTP, no auth).
 
@@ -38,7 +38,7 @@ To see the widget without ChatGPT, run `npm run harness` and open `http://127.0.
    ![Results](docs/screens/results-900.png)
 2. "Compare the top 3." Side by side, with a verdict and what each home gives up.
    ![Compare](docs/screens/compare-900.png)
-3. "Tell me more about 1030 Sunrise Rd." Monthly cost and every check with its source.
+3. "Tell me more about 4508 Gattis School Rd." Monthly cost and every check with its source.
    ![Detail](docs/screens/detail-900.png)
 4. "A 3-bed house to buy in San Mateo under $1.6M, within 25 minutes of Stanford." No exact matches, so it shows the closest homes, what each misses, and which filters to drop.
    ![Near misses](docs/screens/near-misses-400.png)
