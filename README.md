@@ -6,6 +6,43 @@ A ChatGPT app (an MCP Apps server, the standard OpenAI Apps/Plugins build on) th
 
 ![Results at phone width](docs/screens/results-390.png)
 
+## For reviewers
+
+HomeFit is a ChatGPT app for finding a home to rent or buy in the US. You describe what you want in chat; ChatGPT calls the `search_homes` tool, and a widget shows the matching homes, a receipt of how each ask was handled, and follow-ups (cheaper, compare, tour checklist). All listings are synthetic demo data: 120 made-up homes in Austin, TX and the SF Peninsula, CA. None are real or available.
+
+**Live MCP server:** `https://homefit-theta.vercel.app/mcp` (Streamable HTTP, no auth).
+
+**Add it in ChatGPT** (web; OpenAI's [Add custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server) guide, checked Dec 10, 2026): go to Plugins, select +, then **Add custom MCP server**. Enter a name, paste the URL above, choose no authentication, accept the risk warning, and select **Create as a plugin**. Then use it in a new chat. Developer mode isn't needed anymore. Which plans can add custom servers depends on the account and workspace.
+
+**Run it locally** (Node 22+):
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+The server listens at `http://127.0.0.1:3000/mcp`. With it running, open MCP Inspector in a second terminal, choose transport **Streamable HTTP** and that URL, then Connect:
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+To see the widget without ChatGPT, run `npm run harness` and open `http://127.0.0.1:4000/`.
+
+**Asks to try:**
+
+1. "Find a 2-bed rental in Austin under $2,600 that allows dogs and has in-unit laundry. A fenced yard would be nice. Safe neighborhood, lots of natural light." Shows the cards and the receipt; "safe neighborhood" is declined (fair housing) and "natural light" is marked not checked.
+   ![Results](docs/screens/results-900.png)
+2. "Compare the top 3." Side by side, with a verdict and what each home gives up.
+   ![Compare](docs/screens/compare-900.png)
+3. "Tell me more about 1030 Sunrise Rd." Monthly cost and every check with its source.
+   ![Detail](docs/screens/detail-900.png)
+4. "A 3-bed house to buy in San Mateo under $1.6M, within 25 minutes of Stanford." No exact matches, so it shows the closest homes, what each misses, and which filters to drop.
+   ![Near misses](docs/screens/near-misses-400.png)
+
 ## Quick start
 
 Needs Node 22 or later.
@@ -63,7 +100,7 @@ This builds the widget, typechecks, then runs:
 |---|---|---|
 | Unit | `test/unit` | Filters and ranking, the receipt, relaxation, place resolution, the fair-housing lexicon (15 declined, 15 allowed), monthly cost to the cent, the 28-query bank from `notes/research/04-user-needs.md`, and checks that the committed data and widget match their generators. |
 | Integration | `test/integration` | Starts the HTTP server on a random port and calls every tool and the widget resource with the SDK's real MCP client. |
-| Widget | `test/widget` | Headless Chromium renders the widget in the harness's MCP Apps host. It checks the `ui/initialize` handshake, inline first render, six cards, receipt chips, watch-outs, demo label, detail through `tools/call`, `ui/update-model-context`, compare through `ui/message`, the fullscreen pin map, frame sizing, the `window.openai` fallback, and no console errors. It writes the screenshots in `docs/screens/`. |
+| Widget | `test/widget` | Headless Chromium renders the widget in the harness's MCP Apps host. It checks the `ui/initialize` handshake, inline first render, six cards, receipt chips, watch-outs, demo label, detail through `tools/call`, `ui/update-model-context`, compare through `ui/message`, the fullscreen pin map, frame sizing, the `window.openai` fallback, and no console errors. `conversation.test.ts` plays a five-turn conversation (search, strict re-run, cheaper, compare, tour checklist) and checks that the criteria carry over. It writes the screenshots in `docs/screens/`. |
 
 ## What's in it
 
