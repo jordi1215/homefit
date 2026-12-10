@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- pass 8: confirmed-only search (`must_have_strict`).
+  - **Why.** Priority 5 in the pass queue. Validate on live main: rent, Austin, ≤ $2,500, 2+ bd, must have a fenced yard said "6 matches", but only 1 listing confirms a yard; the other 5 say nothing. Pass 5's "only show homes that confirm it" chip had no filter behind it, so that half of the tap relied on the model. The competitor research (02) names silently loosened criteria as the thing to beat.
+  - **Search.** New optional `must_have_strict` (default false, so old calls behave the same). When true, a home whose listing doesn't state a `must_have` or pet tag is left out, the receipt line reads "<tag> (confirmed only)", and near misses name "not stated" as the miss. Dropping strict is a relaxation option with its `args`. With no tag to confirm, the receipt marks it unverified ("changed nothing").
+  - **Widget.** A "not stated" must-have or pet chip now re-runs `search_homes` over `tools/call` with the search's echo plus `must_have_strict: true` (adding the tag to `must_have` if needed). Hosts that can't call tools still get the chat message.
+  - **Tests.** `npm test`: 207 tests in 12 files pass (201 before), typecheck clean. New: a home with the feature unstated is kept with strict off and excluded with strict on; the widget test asserts the exact `tools/call` args the chip tap sends.
+  - **Review and deploy.** Claude Code (claude.ai/code, Opus) built it as PR #11; reviewed the diff and re-ran tests locally, merged. Redeployed main `748e95b` to Vercel production (`dpl_4fHouhMZfdWA38765mtVvtohw8RV`). Inspector CLI against `https://homefit-theta.vercel.app/mcp`: the Austin yard search returns 6 with strict off and 1 with strict on ("Fenced yard (confirmed only)", near misses listed); `resources/read ui://homefit/app.html` serves the new bundle (`text/html;profile=mcp-app`).
+  - **Found.** With strict on, the relaxation line offers "Dropping Fenced yard would add 13" when "allow homes that don't say" (+5) is the gentler step a house-hunter would want first. Candidate for the next pass.
 - pass 7: near misses instead of dead ends.
   - **Near misses.** When 0-2 homes match, `search_homes` returns up to 3 `near_misses`: homes in the same place that fail one or two hard filters, fewest misses first, then the smallest shortfall. Each names what it misses with numbers ("2 bd (you asked 3+)", "$2.69M, $690K over", "~50 min to Stanford (limit 25)"). They are never in `homes` or `total_matches`.
   - **Two-filter relax.** If no single drop adds a home, the best pair is suggested (`relaxation.also`). Every relaxation carries `args`, the search with the criteria removed.
