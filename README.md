@@ -12,7 +12,7 @@ HomeFit is a ChatGPT app for finding a home to rent or buy in the US. You descri
 
 **Live MCP server:** `https://homefit-theta.vercel.app/mcp` (Streamable HTTP, no auth).
 
-**Add it in ChatGPT:** turn on developer mode (Settings → Apps & Connectors → Advanced settings), create a connector with the URL above and no authentication, then pick it in a new chat.
+**Add it in ChatGPT** (web; OpenAI's [Add custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server) guide, checked Dec 10, 2026): go to Plugins, select +, then **Add custom MCP server**. Enter a name, paste the URL above, choose no authentication, accept the risk warning, and select **Create as a plugin**. Then use it in a new chat. Developer mode isn't needed anymore. Which plans can add custom servers depends on the account and workspace.
 
 **Run it locally** (Node 22+):
 
