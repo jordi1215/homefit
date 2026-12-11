@@ -1,6 +1,17 @@
+import { askedFact, descriptionNote, DESCRIPTION_SOURCE, statedFact } from "../data/extract.js";
 import { findAnchor, haversineKm, NEIGHBORHOODS, type Anchor } from "../data/places.js";
 import { dataInfo, defaultSource, type ListingSource } from "../data/source.js";
-import { notStatedWatch, SQFT_NOT_STATED, TAG_LABELS, TAG_SHORT, YEAR_BUILT_NOT_STATED, type Listing, type Tag } from "../types.js";
+import {
+  DESCRIPTION_FACT_LABELS,
+  notStatedWatch,
+  SQFT_NOT_STATED,
+  TAG_LABELS,
+  TAG_SHORT,
+  YEAR_BUILT_NOT_STATED,
+  type DescriptionOnlyFact,
+  type Listing,
+  type Tag,
+} from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import { resolvePlace } from "./place.js";
 import { classifyRequest } from "./requests.js";
@@ -96,6 +107,8 @@ interface Plan {
   /** Tags that must hold (from must_have and pets), with their criterion field; unknown stays in unless must_have_strict. */
   required: { tag: Tag; field: string }[];
   anchors: { anchor: Anchor; max: number; field: string }[];
+  /** Free-text asks answered out of listing description text: the fact each one asks for, and the value it asks for. */
+  asked: { field: string; ask: string; label: string; fact: DescriptionOnlyFact; value: boolean }[];
 }
 
 /** What a near miss says when the listing confirms it lacks a must-have. */
@@ -134,11 +147,18 @@ function petTag(p: "dog" | "cat"): Tag {
   return p === "dog" ? "dog_ok" : "cat_ok";
 }
 
-function plan(input: SearchInput, place: { label: string; status: "applied" | "approximated"; note?: string }): Plan {
+/**
+ * The plan for one search: the filters to run, the receipt, and what each home
+ * is checked against. `describes` says whether the listings being searched carry
+ * description text, which is what decides whether a free-text ask can be read
+ * out of one or comes back as not checked.
+ */
+function plan(input: SearchInput, place: { label: string; status: "applied" | "approximated"; note?: string }, describes = false): Plan {
   const filters: Filter[] = [];
   const criteria: Criterion[] = [];
   const required: Plan["required"] = [];
   const anchors: Plan["anchors"] = [];
+  const asked: Plan["asked"] = [];
   const rent = input.mode === "rent";
   const strict = input.must_have_strict === true;
 
@@ -397,13 +417,27 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
   }
 
   for (const text of input.other_requests ?? []) {
+    const field = `other_requests:${text}`;
     const v = classifyRequest(text);
-    criteria.push({ field: `other_requests:${text}`, ask: text, kind: v.kind, status: v.kind, note: v.note });
+    // A fair-housing decline is never read from a description, whatever words it uses.
+    const want = v.kind === "declined" || !describes ? undefined : askedFact(text);
+    if (want) {
+      asked.push({ field, ask: text, label: DESCRIPTION_FACT_LABELS[want.fact], fact: want.fact, value: want.value });
+      criteria.push({
+        field,
+        ask: text,
+        kind: "soft",
+        status: "approximated",
+        note: "Read from the listing description where one states it, not from a structured field: it ranks homes rather than filtering them, and a listing that doesn't mention it may still have it.",
+      });
+      continue;
+    }
+    criteria.push({ field, ask: text, kind: v.kind, status: v.kind, note: v.note });
   }
 
   for (const key of unknownSearchKeys(input)) criteria.push(unknownKey(key, (input as Record<string, unknown>)[key]));
 
-  return { filters, criteria, required, anchors };
+  return { filters, criteria, required, anchors, asked };
 }
 
 function score(l: Listing, input: SearchInput, p: Plan): number {
@@ -413,6 +447,9 @@ function score(l: Listing, input: SearchInput, p: Plan): number {
     s += st === "yes" ? 3 : st === "no" ? -1 : 0;
   }
   for (const { tag } of p.required) s += tagState(l, tag) === "yes" ? 1 : -2;
+  // Prose the user asked about, worth less than a nice-to-have tag: a tag is a
+  // field a source confirmed, this is a sentence someone wrote to sell a home.
+  for (const a of p.asked) if (statedFact(l, a.fact)?.value === a.value) s += 1;
   if (input.max_price) s += 2 * (1 - l.price / input.max_price);
   for (const { anchor, max } of p.anchors) s -= commuteMinutes(l, anchor) / max;
   if (l.flood.status === "ok" && l.flood.value.high_risk) s -= 1;
@@ -442,8 +479,9 @@ function shortUsd(n: number): string {
 /**
  * Up to 4 "why it matched" chips for one home, from the criteria it was
  * filtered on. Order: price vs cap, beds, must-haves (not stated first, so a
- * gap is never the chip that gets cut), commute, then the rest. A card with
- * fewer than 2 gets plain facts so it never shows an empty row.
+ * gap is never the chip that gets cut), commute, what the description answered,
+ * then the rest. A card with fewer than 2 gets plain facts so it never shows an
+ * empty row.
  */
 function matchChips(l: Listing, input: SearchInput, p: Plan, omit: ReadonlySet<string> = new Set()): MatchChip[] {
   const chips: MatchChip[] = [];
@@ -467,6 +505,8 @@ function matchChips(l: Listing, input: SearchInput, p: Plan, omit: ReadonlySet<s
     const named = `~${min} min to ${anchor.short ?? anchor.name}`;
     met(field, named.length <= CHIP_MAX_LEN ? named : `~${min} min drive`);
   }
+
+  for (const a of p.asked) if (statedFact(l, a.fact)?.value === a.value) met(a.field, a.label);
 
   if (input.max_price !== undefined && input.max_monthly_cost !== undefined && !rent) {
     met("max_monthly_cost", `~${shortUsd(monthly)}/mo ≤ ${shortUsd(input.max_monthly_cost)}`);
@@ -509,7 +549,7 @@ function matchChips(l: Listing, input: SearchInput, p: Plan, omit: ReadonlySet<s
  * claims a match, and the filter's label comes back in `misses`.
  */
 export function matchAgainst(l: Listing, input: SearchInput): { matched: MatchChip[]; misses: string[] } {
-  const p = plan(input, { label: input.place, status: "applied" });
+  const p = plan(input, { label: input.place, status: "applied" }, l.description !== undefined);
   const failed = p.filters.filter((f) => f.field !== "exclude_ids" && !f.test(l));
   return { matched: matchChips(l, input, p, new Set(failed.map((f) => f.field))), misses: failed.map((f) => f.label) };
 }
@@ -520,8 +560,14 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
 
   for (const { tag } of p.required) {
     const st = tagState(l, tag);
-    if (st === "yes") why.push(`${TAG_LABELS[tag]} (listed)`);
+    if (st === "yes") why.push(`${TAG_LABELS[tag]} ${descriptionNote(l, tag) ?? "(listed)"}`);
     else watch.push(notStatedWatch(tag));
+  }
+  for (const a of p.asked) {
+    const f = statedFact(l, a.fact);
+    if (!f) continue;
+    if (f.value === a.value) why.push(`${a.label} (${DESCRIPTION_SOURCE}: "${f.evidence}")`);
+    else watch.push(`"${a.ask}": the listing description says "${f.evidence}"`);
   }
   for (const tag of input.nice_to_have ?? []) {
     const st = tagState(l, tag);
@@ -590,8 +636,10 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
   if (!place.ok) return { ok: false, message: place.message };
 
   const echo = knownSearchInput(input);
-  const p = plan(input, place);
   const pool = source.all().filter((l) => l.mode === input.mode && place.test(l));
+  // A free-text ask is only read out of a description where the listings have
+  // one. On data that carries no text, every such ask stays not checked.
+  const p = plan(input, place, pool.some((l) => l.description !== undefined));
   const fresh = pool.filter((l) => !isStale(l, source.asOf));
   const passesAll = (l: Listing, skip: Filter[] = []) => passes(p.filters, l, skip);
 

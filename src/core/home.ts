@@ -1,6 +1,7 @@
+import { descriptionNote, DESCRIPTION_SOURCE, isDescriptionOnlyFact } from "../data/extract.js";
 import { findAnchor, type Anchor } from "../data/places.js";
 import { dataInfo, defaultSource, type ListingSource } from "../data/source.js";
-import { BUY_ONLY, RENT_ONLY, TAGS, TAG_LABELS, type Listing } from "../types.js";
+import { BUY_ONLY, DESCRIPTION_FACT_LABELS, RENT_ONLY, TAGS, TAG_LABELS, type Listing } from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import type { CompareOutput, DetailOutput, HomeCard, SearchInput } from "./schemas.js";
 import { commuteMinutes, floodLabel, matchAgainst, monthlyFor, tagState } from "./search.js";
@@ -13,7 +14,7 @@ function baseCard(l: Listing): HomeCard {
   const watch: string[] = [];
   for (const tag of TAGS) {
     const c = l.tags[tag];
-    if (c?.status === "ok" && c.value) why.push(`${TAG_LABELS[tag]} (listed)`);
+    if (c?.status === "ok" && c.value) why.push(`${TAG_LABELS[tag]} ${descriptionNote(l, tag) ?? "(listed)"}`);
   }
   if (l.flood.status === "ok" && l.flood.value.high_risk) watch.push(`Flood zone ${l.flood.value.zone}, high risk (demo flood table)`);
   if (l.mode === "buy" && (l.hoaMonthly ?? 0) >= 250) watch.push(`HOA ${usd(l.hoaMonthly!)}/mo`);
@@ -62,6 +63,18 @@ export function getHome(id: string, source: ListingSource = defaultSource): Tool
     if (c.status === "unverified") return { label: TAG_LABELS[tag], value: c.reason, status: "unverified" as const };
     return { label: TAG_LABELS[tag], value: c.value ? "Yes" : "No", status: "ok" as const, source: c.source, asOf: c.asOf };
   });
+  // What the description stated that no tag covers. Each carries the words it
+  // was read from, the same way a tag carries its source.
+  for (const f of l.descriptionFacts ?? []) {
+    if (!isDescriptionOnlyFact(f.fact)) continue;
+    checks.push({
+      label: DESCRIPTION_FACT_LABELS[f.fact],
+      value: f.value ? "Yes" : "No",
+      status: "ok",
+      source: `${DESCRIPTION_SOURCE}: "${f.evidence}"`,
+      asOf: l.source.asOf,
+    });
+  }
   if (l.flood.status === "ok") {
     checks.push({ label: "Flood zone", value: floodLabel(l)!, status: "ok", source: l.flood.source, asOf: l.flood.asOf });
   } else {

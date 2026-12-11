@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import demo from "../../data/demo-listings.json" with { type: "json" };
 import type { Listing } from "../types.js";
+import { withDescriptionFacts } from "./extract.js";
 import type { ListingSnapshot } from "./rentcast.js";
 
 /** What the cards, the compare view and the tool text print as the data's provenance. */
@@ -47,8 +48,12 @@ export class SnapshotSource implements ListingSource {
   ) {
     this.asOf = data.asOf;
     this.label = label;
-    this.listings = data.listings;
-    this.index = new Map(data.listings.map((l) => [l.id, l]));
+    // Every listing's description is read here, once per load, so one boundary
+    // owns it: no handler, card or filter downstream parses listing text, and a
+    // source that carries no description (every source today) is passed through
+    // untouched. See src/data/extract.ts.
+    this.listings = data.listings.map(withDescriptionFacts);
+    this.index = new Map(this.listings.map((l) => [l.id, l]));
   }
 
   all() {

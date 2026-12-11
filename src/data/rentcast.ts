@@ -55,6 +55,12 @@ function neighborhoodFor(lat: number, lng: number, metro: MetroId, city: string)
  * One RentCast listing as a homefit listing, or undefined when it lacks what a card needs
  * (location, price, beds, baths) or is a type homefit doesn't show (land, manufactured).
  * RentCast states no pets, yard, laundry or garage, so those tags stay unknown, never false.
+ *
+ * No description either: RentCast's published listing schema has no description or
+ * remarks field, and it does not take listings from the MLS, where agent remarks live
+ * (`notes/research/03-enrichment.md` §10). So nothing here sets `Listing.description`
+ * and `src/data/extract.ts` reads nothing on this path. A feed that does carry remarks,
+ * such as Buildium's MITS XML (`docs/REAL-DATA-PLAN.md`), has only that field to set.
  */
 export function toListing(r: RentCastListing, opts: { mode: Mode; metro: MetroId; asOf: string }): Listing | undefined {
   const propertyType = r.propertyType ? TYPES[r.propertyType] : undefined;
