@@ -45,6 +45,8 @@ To see the widget without ChatGPT, run `npm run harness` and open `http://127.0.
 4. "A 3-bed house to buy in San Mateo under $1.6M, within 25 minutes of Stanford." No exact matches, so it shows the closest homes, what each misses, which filters to drop, and that San Carlos next door has one that fits.
    ![Near misses](docs/screens/near-misses-400.png)
 
+[`docs/DECISIONS.md`](docs/DECISIONS.md) is the decision log: why each choice was made, and what the research does not support.
+
 ## Quick start
 
 Needs Node 22 or later.
@@ -182,7 +184,7 @@ The metrics I'd watch, in the order I'd act on them:
 
 Clicks through to a listing cannot be measured yet, because the demo cards have no outbound link to click. Real listings would carry a source URL, and the click would be the one event worth adding.
 
-These are the same signals HiringCafe's own ChatGPT app reports, per its public docs and the sources in [`notes/research/07-judging.md`](notes/research/07-judging.md): tool success, result counts and the filter categories used, never the raw prompt. Nothing in the conversation beyond the structured tool input reaches this server, so there is nothing else it could log. The line never carries the `place` string as typed, the `other_requests` text, an address, a listing id, a header, an IP or any user identifier. `src/server/telemetry.ts` holds that rule in one place, and `test/unit/telemetry.test.ts` fails if a distinctive string from the input ever reaches a line.
+These match what HiringCafe's privacy policy and connector docs say its own ChatGPT app records, as far as search results quoting those pages show (see [`notes/research/07-judging.md`](notes/research/07-judging.md)): tool success, result counts and the filter categories used, never the raw prompt. Nothing in the conversation beyond the structured tool input reaches this server, so there is nothing else it could log. The line never carries the `place` string as typed, the `other_requests` text, an address, a listing id, a header, an IP or any user identifier. `src/server/telemetry.ts` holds that rule in one place, and `test/unit/telemetry.test.ts` fails if a distinctive string from the input ever reaches a line.
 
 The lines sit in Vercel's log view. Nothing aggregates them yet.
 
