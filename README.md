@@ -48,6 +48,8 @@ Every tool call writes one JSON line to stdout, which Vercel captures: the tool,
 - Criteria declined rate, the fair-housing signal: how often someone asks for something the server refuses to filter on.
 - Approximated and not-stated rates, which say which field to add next.
 
+Latency is measured, not assumed: `npm run bench` times all four tools against the real server over 500 searches a run, and `search_homes` sits at a p50 of 0.68 ms and a p95 of 1.19 ms (median of 5 runs), which is the server's own compute and excludes the network and Vercel's cold start.
+
 Clicks to a listing cannot be measured yet, because demo cards carry no outbound link. Every field, the metric it feeds and what is left out on purpose are in [`docs/MEASUREMENT.md`](docs/MEASUREMENT.md).
 
 ## Real data at scale
@@ -114,7 +116,7 @@ For real listings, put a free RentCast key in your shell and never in the repo o
 
 ```bash
 curl https://homefit-theta.vercel.app/health
-# {"ok":true,"data":{"kind":"demo","asOf":"2026-12-09","listings":123},"version":"1.0.0"}
+# {"ok":true,"data":{"kind":"demo","asOf":"2026-12-09","label":"Demo data, not for sale","listings":123},"version":"1.0.0"}
 ```
 
 The server runs on Vercel Hobby, the free tier. Other deployment URLs sit behind Vercel Authentication, so use the one above.

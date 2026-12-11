@@ -455,7 +455,52 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     await expect(widget.locator("[data-testid=verdict]").count()).resolves.toBe(2);
     for (const t of await widget.locator("[data-testid=commute]").allInnerTexts()) expect(t).toMatch(/^~\d+ min drive to UT Austin \(est\.\)$/);
     await expect(widget.locator("[data-testid=commute]").count()).resolves.toBe(2);
+    await expect(widget.locator("[data-testid=compare-note]").count()).resolves.toBe(0);
     expect(consoleErrors).toEqual([]);
+  });
+
+  it("says a commute place it could not find, instead of a compare with no drive-time row", async () => {
+    const homes = (harness.toolResult.structuredContent as SearchOutput).homes;
+    const r = await harness.client.callTool({ name: "compare_homes", arguments: { ids: homes.slice(0, 2).map((h) => h.id), commute_to: "Mars" } });
+    await page.evaluate((res) => (window as unknown as { __deliver: (x: unknown) => Promise<void> }).__deliver(res), r);
+    await widget.locator("[data-testid=compare-homes]").waitFor();
+    await expect(widget.locator("[data-testid=compare-note]").innerText()).resolves.toMatch(/don't know where "Mars" is/);
+    await expect(widget.locator("[data-testid=commute]").count()).resolves.toBe(0);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("shows a failed tool result as an error, keeping the results it already had", async () => {
+    const bad = await harness.client.callTool({ name: "get_home", arguments: { id: "no-such-home" } });
+    expect(bad.isError).toBe(true);
+    await page.evaluate((res) => (window as unknown as { __deliver: (x: unknown) => Promise<void> }).__deliver(res), bad);
+    await widget.locator("[data-testid=error]").waitFor();
+    await expect(widget.locator("[data-testid=error]").innerText()).resolves.toMatch(/No home with id "no-such-home"/);
+    // The search results stay on screen under the error.
+    await expect(widget.locator("[data-card]").count()).resolves.toBe(6);
+    expect(consoleErrors).toEqual([]);
+  });
+});
+
+/** The first thing the host delivers is an error: there is no earlier view to fall back on. */
+describe("an error as the first result", () => {
+  let failed: Harness;
+  beforeAll(async () => {
+    failed = await startHarness({ query: { mode: "buy", place: "Seattle, WA" } });
+  });
+  afterAll(async () => failed?.close());
+
+  it("shows the message and no empty loading view", async () => {
+    expect(failed.toolResult.isError).toBe(true);
+    const p = await browser.newPage({ viewport: { width: 900, height: 900 } });
+    trackErrors(p);
+    await p.goto(failed.url);
+    const w = p.frameLocator("#widget");
+    await w.locator("[data-testid=error]").waitFor();
+    await expect(w.locator("[data-testid=error]").innerText()).resolves.toMatch(/Covered areas: Austin, TX and SF Peninsula, CA/);
+    await expect(w.locator(".empty").count()).resolves.toBe(0);
+    await expect(w.locator("[data-card]").count()).resolves.toBe(0);
+    expect(consoleErrors).toEqual([]);
+    await p.close();
   });
 });
 

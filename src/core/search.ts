@@ -1,5 +1,5 @@
 import { findAnchor, haversineKm, NEIGHBORHOODS, type Anchor } from "../data/places.js";
-import { defaultSource, type ListingSource } from "../data/source.js";
+import { dataInfo, defaultSource, type ListingSource } from "../data/source.js";
 import { notStatedWatch, SQFT_NOT_STATED, TAG_LABELS, TAG_SHORT, YEAR_BUILT_NOT_STATED, type Listing, type Tag } from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import { resolvePlace } from "./place.js";
@@ -15,9 +15,6 @@ const START_MIN = 3;
 const LOCAL_KM = 5;
 const LOCAL_KMH = 30;
 const FREEWAY_KMH = 85;
-
-export const DEMO_LABEL = "Demo data, not for sale";
-export const RENTCAST_LABEL = "Listing data via RentCast API";
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const priceLabel = (l: { mode: string; price: number }) => (l.mode === "rent" ? `${usd(l.price)}/mo` : usd(l.price));
@@ -641,7 +638,7 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
       near_misses,
       single_changes,
       commute_anchors: p.anchors.map(({ anchor }) => ({ name: anchor.name, short: anchor.short ?? anchor.name, lat: anchor.lat, lng: anchor.lng })),
-      data: { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : RENTCAST_LABEL },
+      data: dataInfo(source),
       echo,
     },
   };

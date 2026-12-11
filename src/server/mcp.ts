@@ -1,7 +1,5 @@
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import * as z from "zod";
 import { defaultSource, type ListingSource } from "../data/source.js";
 import { compareHomes, getHome } from "../core/home.js";
 import { estimateMonthly, type MonthlyInput } from "../core/monthly.js";
@@ -9,6 +7,7 @@ import {
   compareInputShape,
   compareOutputShape,
   detailOutputShape,
+  idSchema,
   monthlyInputShape,
   monthlyOutputShape,
   searchToolInputSchema,
@@ -16,7 +15,7 @@ import {
 } from "../core/schemas.js";
 import type { CompareOutput, SearchInput } from "../core/schemas.js";
 import { searchHomes, searchSummary } from "../core/search.js";
-import { idFields, logged, searchArgFields, searchResultFields, stdoutSink, type LogSink } from "./telemetry.js";
+import { errorResult, idFields, logged, searchArgFields, searchResultFields, stdoutSink, type LogSink } from "./telemetry.js";
 import { WIDGET_HTML } from "../widget/html.js";
 
 export const WIDGET_URI = "ui://homefit/app.html";
@@ -69,11 +68,8 @@ export function compareSummary(o: CompareOutput): string {
     lines.push(`${i + 1}. [${h.id}] ${h.address}, ${h.neighborhood}: ${parts.join(" ")}`);
   });
   for (const row of o.rows) lines.push(`${row.label}: ${row.values.join(" | ")}`);
+  if (o.commute_note) lines.push(o.commute_note);
   return lines.join("\n");
-}
-
-function errorResult(message: string): CallToolResult {
-  return { isError: true, content: [{ type: "text", text: message }] };
 }
 
 export function createServer(source: ListingSource = defaultSource, log: LogSink = stdoutSink): McpServer {
@@ -143,7 +139,7 @@ export function createServer(source: ListingSource = defaultSource, log: LogSink
       title: "Get home details",
       description:
         "Full details for one home from search_homes results: itemized monthly cost, every check with its source and date. Use when the user asks about a specific home. Do not use to search.",
-      inputSchema: { id: z.string().min(1).describe("Home id from search_homes, e.g. atx-rent-004.") },
+      inputSchema: { id: idSchema.describe("Home id from search_homes, e.g. atx-rent-004.") },
       outputSchema: detailOutputShape,
       annotations: { title: "Get home details", ...READ_ONLY },
       _meta: widgetMeta("Opening home…", "Home details"),

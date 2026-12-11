@@ -1,16 +1,12 @@
 import { findAnchor, type Anchor } from "../data/places.js";
-import { defaultSource, type ListingSource } from "../data/source.js";
+import { dataInfo, defaultSource, type ListingSource } from "../data/source.js";
 import { BUY_ONLY, RENT_ONLY, TAGS, TAG_LABELS, type Listing } from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import type { CompareOutput, DetailOutput, HomeCard, SearchInput } from "./schemas.js";
-import { DEMO_LABEL, RENTCAST_LABEL, commuteMinutes, floodLabel, matchAgainst, monthlyFor, tagState } from "./search.js";
+import { commuteMinutes, floodLabel, matchAgainst, monthlyFor, tagState } from "./search.js";
 import { verdicts } from "./verdict.js";
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
-
-function dataInfo(source: ListingSource) {
-  return { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : RENTCAST_LABEL };
-}
 
 function baseCard(l: Listing): HomeCard {
   const why: string[] = [];
@@ -101,6 +97,13 @@ export function compareHomes(ids: string[], opts: CompareOptions = {}, source: L
   if (missing.length) return { ok: false, message: `Unknown home id(s): ${missing.join(", ")}. Use ids from search_homes results.` };
   const homes = unique.map((id) => source.byId(id)!);
   const anchor = commuteTo ? findAnchor(commuteTo) : undefined;
+  // Saying nothing would hand back a comparison with no drive-time row and no
+  // reason, which reads as "these homes have no commute" rather than "I could
+  // not place that". search_homes answers an unknown commute the same way.
+  const commute_note =
+    commuteTo && !anchor
+      ? `I don't know where "${commuteTo}" is, so drive times were not compared. Known places include Stanford, SFO, UT Austin and Downtown Austin.`
+      : undefined;
   const anchors: Anchor[] = [];
   for (const a of [anchor, ...(criteria?.commute ?? []).map((c) => findAnchor(c.to))]) {
     if (a && !anchors.some((x) => x.name === a.name)) anchors.push(a);
@@ -185,6 +188,7 @@ export function compareHomes(ids: string[], opts: CompareOptions = {}, source: L
       }),
       rows,
       commute_to: anchor?.name,
+      commute_note,
       with_criteria: !!criteria,
       data: dataInfo(source),
     },

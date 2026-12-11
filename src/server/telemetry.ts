@@ -48,11 +48,24 @@ export type Outcome =
   | { ok: true; fields: Fields; result: CallToolResult }
   | { ok: false; kind: ErrorKind; fields?: Fields; result: CallToolResult };
 
+/** A failure the model should read out: one line of plain text, flagged as an error. */
+export function errorResult(message: string): CallToolResult {
+  return { isError: true, content: [{ type: "text", text: message }] };
+}
+
+/**
+ * What the model is told when a handler throws. An exception means a bug here,
+ * so its message is for the logs, not for the user: the SDK would otherwise
+ * hand `err.message` straight to the model, which leaks internals and tells the
+ * user nothing they can act on.
+ */
+export const UNEXPECTED_ERROR = "homefit hit an unexpected error, so this request did not finish. Try the same request again; if it keeps failing, homefit needs a fix on our side.";
+
 /**
  * The one place a tool call is timed and logged. Each tool passes a handler that
  * returns its MCP result and its own fields; everything else is shared. An
- * exception is logged as `unhandled` and rethrown, so the SDK still turns it
- * into the error it would have without logging.
+ * exception is logged as `unhandled`, with its message and stack on stderr for
+ * the deployment's logs, and answered with `UNEXPECTED_ERROR`.
  */
 export function logged<A>(log: LogSink, tool: ToolName, run: (args: A) => Outcome): (args: A) => Promise<CallToolResult> {
   return async (args: A) => {
@@ -65,7 +78,8 @@ export function logged<A>(log: LogSink, tool: ToolName, run: (args: A) => Outcom
       return outcome.result;
     } catch (err) {
       log({ event: "tool_call", tool, ok: false, error_kind: "unhandled", duration_ms: since() });
-      throw err;
+      console.error(`${tool} threw`, err);
+      return errorResult(UNEXPECTED_ERROR);
     }
   };
 }

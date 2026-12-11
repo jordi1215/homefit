@@ -1,6 +1,20 @@
 import * as z from "zod";
 import { PROPERTY_TYPES, TAGS } from "../types.js";
 
+/**
+ * Caps on the free text a tool argument may carry. Every one of these strings
+ * is echoed back to the model in an error message, a receipt line or the result
+ * text, so an unbounded one is an unbounded reply. Real places and asks are far
+ * shorter, and the published JSON Schema carries the limits, so the model sees
+ * them before it calls.
+ */
+export const PLACE_MAX = 120;
+export const ASK_MAX = 200;
+export const ASKS_MAX = 12;
+
+/** A home id as search_homes issues it, e.g. atx-rent-004. */
+export const idSchema = z.string().min(1).max(64);
+
 export const tagSchema = z.enum(TAGS);
 export const propertyTypeSchema = z.enum(PROPERTY_TYPES);
 
@@ -9,6 +23,7 @@ export const searchInputShape = {
   place: z
     .string()
     .min(1)
+    .max(PLACE_MAX)
     .describe(
       'Where to search: a city, neighborhood, ZIP, or "near <landmark>". Examples: "Austin, TX", "Zilker", "78704", "near Caltrain Menlo Park". Covered: Austin TX and the SF Peninsula.',
     ),
@@ -49,20 +64,21 @@ export const searchInputShape = {
   nice_to_have: z.array(tagSchema).optional().describe("Soft wishes. They change the ranking only."),
   pets: z.array(z.enum(["dog", "cat"])).optional().describe("Pets the renter has. Rentals that confirm no pets are excluded."),
   commute: z
-    .array(z.object({ to: z.string().min(1), max_minutes: z.number().int().positive() }))
+    .array(z.object({ to: z.string().min(1).max(PLACE_MAX), max_minutes: z.number().int().positive() }))
     .max(2)
     .optional()
     .describe("Up to 2 drive-time limits to named places, e.g. Stanford, UT Austin, SFO. Estimated from distance."),
   avoid_flood_zone: z.boolean().optional().describe("Exclude homes in a high-risk flood zone (A/AE)."),
   other_requests: z
-    .array(z.string())
+    .array(z.string().min(1).max(ASK_MAX))
+    .max(ASKS_MAX)
     .optional()
     .describe(
       "Anything the user asked for that fits no field above, in their words. Each comes back marked unsupported or declined, so the user sees it was heard. Do not drop requests.",
     ),
   sort: z.enum(["fit", "price", "newest"]).optional(),
   limit: z.number().int().min(1).max(10).optional().describe("Default 6, max 10."),
-  exclude_ids: z.array(z.string()).optional().describe("Home ids already shown, for 'show me others'."),
+  exclude_ids: z.array(idSchema).max(60).optional().describe("Home ids already shown, for 'show me others'."),
 };
 export const searchInputSchema = z.object(searchInputShape);
 export type SearchInput = z.infer<typeof searchInputSchema>;
@@ -233,8 +249,8 @@ export const verdictSchema = z.object({
 export type Verdict = z.infer<typeof verdictSchema>;
 
 export const compareInputShape = {
-  ids: z.array(z.string()).min(2).max(4).describe("2 to 4 home ids from search_homes."),
-  commute_to: z.string().optional().describe("Optional place to compare drive times to, e.g. Stanford."),
+  ids: z.array(idSchema).min(2).max(4).describe("2 to 4 home ids from search_homes."),
+  commute_to: z.string().min(1).max(PLACE_MAX).optional().describe("Optional place to compare drive times to, e.g. Stanford."),
   criteria: searchInputSchema
     .optional()
     .describe("Optional: the search criteria, i.e. `echo` from the search_homes result the homes came from. Adds why-matched chips per home and drive times for its commute limits."),
@@ -265,6 +281,7 @@ export const compareOutputShape = {
   ),
   rows: z.array(z.object({ label: z.string(), values: z.array(z.string()), best: z.array(z.number()) })),
   commute_to: z.string().optional(),
+  commute_note: z.string().optional().describe("Set when commute_to named a place this server cannot place, so the comparison has no drive-time row."),
   with_criteria: z.boolean().describe("True when the homes were checked against search criteria."),
   data: dataInfoSchema,
 };

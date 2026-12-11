@@ -6,7 +6,7 @@ import { HARD_CAP, plan, reserveCall, run } from "../../scripts/fetch-rentcast.j
 import { searchHomes } from "../../src/core/search.js";
 import { getHome } from "../../src/core/home.js";
 import { toListing, type RentCastListing } from "../../src/data/rentcast.js";
-import { SnapshotSource, loadSource } from "../../src/data/source.js";
+import { DEMO_FALLBACK_LABEL, DEMO_LABEL, SnapshotSource, loadSource } from "../../src/data/source.js";
 
 const AS_OF = "2026-12-11";
 const raw = (over: Partial<RentCastListing> = {}): RentCastListing => ({
@@ -141,6 +141,17 @@ describe("the fetch script's call cap", () => {
   });
 });
 
+/** loadSource writes a line to stderr when it falls back; keep the run quiet and assert on it. */
+function withQuietErrors<T>(run: () => T, into: unknown[][] = []): T {
+  const real = console.error;
+  console.error = (...args: unknown[]) => void into.push(args);
+  try {
+    return run();
+  } finally {
+    console.error = real;
+  }
+}
+
 describe("serving a snapshot", () => {
   it("falls back to the labeled demo data when there is no snapshot", () => {
     const s = loadSource(new URL(`file://${join(tmp(), "missing.json")}`));
@@ -148,11 +159,42 @@ describe("serving a snapshot", () => {
     expect(s.all().length).toBeGreaterThan(100);
   });
 
-  it("falls back to demo data when the snapshot is empty", () => {
+  it("falls back to demo data when the snapshot is empty, and still calls it plain demo data", () => {
     const file = join(tmp(), "empty.json");
     writeFileSync(file, JSON.stringify({ notice: "", asOf: AS_OF, listings: [] }));
-    expect(loadSource(new URL(`file://${file}`)).kind).toBe("demo");
+    const s = withQuietErrors(() => loadSource(new URL(`file://${file}`)));
+    expect(s.kind).toBe("demo");
+    expect(s.label).toBe(DEMO_LABEL);
   });
+
+  /**
+   * loadSource runs once at import, so a throw here is a dead function: the
+   * host would see no tools at all rather than a search over demo data.
+   */
+  for (const [name, body] of [
+    ["truncated", '{"asOf":"2026-12-09","listings":[{"id":"a"'],
+    ["not JSON at all", "<html>502 Bad Gateway</html>"],
+    ["empty", ""],
+    ["the wrong shape", '{"asOf":"2026-12-09","listings":"nope"}'],
+    ["missing its date", '{"listings":[{"id":"a"}]}'],
+  ] as const) {
+    it(`serves demo data, and says so in the label, when the snapshot is ${name}`, () => {
+      const file = join(tmp(), "broken.json");
+      writeFileSync(file, body);
+      const warnings: unknown[][] = [];
+      const s = withQuietErrors(() => loadSource(new URL(`file://${file}`)), warnings);
+
+      expect(s.kind).toBe("demo");
+      expect(s.all().length).toBeGreaterThan(100);
+      expect(s.label).toBe(DEMO_FALLBACK_LABEL);
+      expect(s.label).toMatch(/unreadable/);
+      expect(String(warnings[0]?.[0])).toMatch(/could not be read; using demo data/);
+
+      // What a user is told: the search works, and the label does not claim real listings.
+      const r = searchHomes({ mode: "rent", place: "Austin, TX" }, s);
+      expect(r.ok && r.output.data).toEqual({ kind: "demo", asOf: s.asOf, label: DEMO_FALLBACK_LABEL });
+    });
+  }
 
   it("searches RentCast listings like any other, credits the source, and never calls them demo data", () => {
     const listings = [raw(), raw({ id: "b", latitude: 30.2475, longitude: -97.7435, price: 2400, bedrooms: 2 })].map((r) => toListing(r, { mode: "rent", metro: "austin", asOf: AS_OF })!);

@@ -3,15 +3,19 @@ import { defaultSource, type ListingSource } from "../data/source.js";
 
 export interface Health {
   ok: true;
-  data: { kind: ListingSource["kind"]; asOf: string; listings: number };
+  data: { kind: ListingSource["kind"]; asOf: string; label: string; listings: number };
   version: string;
 }
 
 /**
- * What /health answers: which snapshot is loaded, its date, how many listings
- * it holds, and the package version. It reads the snapshot already in memory,
- * so it makes no network call and never touches RentCast.
+ * What /health answers: which snapshot is loaded, its date, its label, how many
+ * listings it holds, and the package version. It reads the snapshot already in
+ * memory, so it makes no network call and never touches RentCast.
+ *
+ * The label is here because `kind` alone cannot tell a deployment that is meant
+ * to serve demo data from one whose listing snapshot failed to load: both say
+ * "demo". The label of the second says it is unreadable.
  */
 export function health(source: ListingSource = defaultSource): Health {
-  return { ok: true, data: { kind: source.kind, asOf: source.asOf, listings: source.all().length }, version: pkg.version };
+  return { ok: true, data: { kind: source.kind, asOf: source.asOf, label: source.label, listings: source.all().length }, version: pkg.version };
 }

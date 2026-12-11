@@ -118,6 +118,25 @@ function accept(output: unknown): void {
   render();
 }
 
+/**
+ * One tool result, from the host or from this widget's own call, becomes either
+ * a view or the error state. A failed call carries its message in `content` and
+ * no `structuredContent`, so showing that message is the only way the user
+ * learns why nothing appeared.
+ */
+function acceptResult(res: CallToolResult): string | undefined {
+  const text = (res.content ?? []).map((c) => (c.type === "text" ? c.text : "")).join("\n");
+  if (res.isError || !res.structuredContent) {
+    state.error = text || "That didn't load. Ask in the chat instead.";
+    // So a later identical result still renders: accept() skips a repeat.
+    state.lastKey = null;
+    render();
+    return undefined;
+  }
+  accept(res.structuredContent);
+  return text;
+}
+
 /** Calls a tool and shows its result. Resolves to the result's text, or undefined with state.error set when it failed. */
 async function callTool(name: string, args: Record<string, unknown>): Promise<string | undefined> {
   if (!host.canCallTools()) {
@@ -130,14 +149,7 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
   try {
     const res = await host.callTool(name, args);
     state.busy = false;
-    const text = (res.content ?? []).map((c) => (c.type === "text" ? c.text : "")).join("\n");
-    if (res.isError || !res.structuredContent) {
-      state.error = text || "No details came back.";
-      render();
-      return undefined;
-    }
-    accept(res.structuredContent);
-    return text;
+    return acceptResult(res);
   } catch {
     state.busy = false;
     state.error = "That didn't load. Try again or ask in the chat.";
@@ -780,6 +792,7 @@ function compareFollowUps(o: CompareOutput): CompareFollowUp[] {
 function renderCompare(o: CompareOutput): string {
   let h = (state.results ? '<button data-act="back">← Back to results</button>' : "") + header(o, "Compare " + o.homes.length + " homes");
   h += '<div class="sub">' + (o.with_criteria ? "Checked against your search · " : "") + "data as of " + esc(seen(o.data.asOf)) + "</div>";
+  if (o.commute_note) h += '<div class="note" data-testid="compare-note">' + esc(o.commute_note) + "</div>";
   h += '<div class="cmp" data-testid="compare-homes">';
   o.homes.forEach((x, i) => {
     h +=
@@ -820,12 +833,14 @@ function render(): void {
   document.body.classList.toggle("fullscreen", host.displayMode() === "fullscreen");
   const d = state.data;
   let h: string;
-  if (!d) h = '<div class="empty">Loading homes…</div>';
-  else if (d.view === "detail") h = renderDetail(d);
-  else if (d.view === "compare") h = renderCompare(d);
-  else h = renderResults(d);
+  if (d?.view === "detail") h = renderDetail(d);
+  else if (d?.view === "compare") h = renderCompare(d);
+  else if (d) h = renderResults(d);
+  // Nothing to show and an error to show: the error is the whole view. Leaving
+  // "Loading homes…" under it would say the opposite of what happened.
+  else h = state.error ? "" : '<div class="empty">Loading homes…</div>';
   if (state.busy) h = '<div class="sub" role="status">Loading…</div>' + h;
-  if (state.error) h = '<div class="note" role="alert">' + esc(state.error) + "</div>" + h;
+  if (state.error) h = '<div class="note" role="alert" data-testid="error">' + esc(state.error) + "</div>" + h;
   root.innerHTML = h;
   raisePin(state.highlight);
   document.body.dataset.bridge = bridge;
@@ -973,7 +988,7 @@ function startLegacy(): void {
 async function startBridge(): Promise<void> {
   if (window.parent === window) return;
   app = new App({ name: "homefit-widget", version: "1.0.0" }, {}, { autoResize: true });
-  app.ontoolresult = (r) => accept(r.structuredContent);
+  app.ontoolresult = (r) => void acceptResult(r);
   app.onhostcontextchanged = (ctx) => {
     if (ctx.displayMode) localDisplayMode = undefined;
     render();

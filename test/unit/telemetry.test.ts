@@ -8,7 +8,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
 import type { SearchOutput } from "../../src/core/schemas.js";
 import { createServer } from "../../src/server/mcp.js";
-import { logged, type ToolLog } from "../../src/server/telemetry.js";
+import { logged, UNEXPECTED_ERROR, type ToolLog } from "../../src/server/telemetry.js";
 import type { Listing } from "../../src/types.js";
 import { listing, sourceOf } from "../helpers/fixtures.js";
 
@@ -172,19 +172,48 @@ describe("the id tools and the cost tool", () => {
 });
 
 describe("an exception", () => {
-  it("logs ok:false unhandled and lets the error through", async () => {
+  /** A handler that throws, with the internal detail an error message usually carries. */
+  function boomCall() {
     const lines: ToolLog[] = [];
+    const errors: unknown[][] = [];
+    const realError = console.error;
+    console.error = (...args: unknown[]) => void errors.push(args);
     const boom = logged(
       (line) => lines.push(line),
       "search_homes",
       () => {
-        throw new Error("secret detail");
+        throw new Error("ENOENT /var/task/secret detail");
       },
     );
+    return boom({})
+      .then((result) => ({ result, lines, errors }))
+      .finally(() => void (console.error = realError));
+  }
 
-    await expect(boom({})).rejects.toThrow("secret detail");
+  it("logs ok:false unhandled, with no detail from the error in the line", async () => {
+    const { lines } = await boomCall();
+
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ event: "tool_call", tool: "search_homes", ok: false, error_kind: "unhandled" });
     expect(JSON.stringify(lines[0])).not.toContain("secret detail");
+  });
+
+  it("answers the model with one plain line and never the error's own message", async () => {
+    const { result } = await boomCall();
+
+    expect(result.isError).toBe(true);
+    const text = (result.content as { text: string }[])[0]!.text;
+    expect(text).toBe(UNEXPECTED_ERROR);
+    expect(text).toMatch(/unexpected error/i);
+    expect(text).toMatch(/again/i);
+    expect(JSON.stringify(result)).not.toMatch(/ENOENT|secret detail|var\/task/);
+  });
+
+  it("keeps the error itself on stderr, where the deployment's logs can show it", async () => {
+    const { errors } = await boomCall();
+
+    expect(errors).toHaveLength(1);
+    expect(String(errors[0])).toMatch(/search_homes threw/);
+    expect(String(errors[0]![1])).toMatch(/secret detail/);
   });
 });
