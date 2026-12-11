@@ -17,6 +17,7 @@ const LOCAL_KMH = 30;
 const FREEWAY_KMH = 85;
 
 export const DEMO_LABEL = "Demo data, not for sale";
+export const RENTCAST_LABEL = "Listing data via RentCast API";
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const priceLabel = (l: { mode: string; price: number }) => (l.mode === "rent" ? `${usd(l.price)}/mo` : usd(l.price));
@@ -600,7 +601,7 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
       nearby,
       near_misses,
       single_changes,
-      data: { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : "Listing data" },
+      data: { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : RENTCAST_LABEL },
       echo,
     },
   };

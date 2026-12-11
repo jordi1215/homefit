@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- pass 14: RentCast snapshot loader, ready for a key.
+  - **Why.** Queue item #10. Real listings make the demo honest, and the plan is a one-time snapshot so the free tier's 50 calls a month are never at risk.
+  - **What.** `scripts/fetch-rentcast.ts` (`npm run data:rentcast`, `--dry-run` to see the plan) makes four calls (Austin and the SF Peninsula, for rent and for sale), counts every attempt in `.rentcast-usage.json` before it is made, and refuses past 10 for good. It reads the key from `RENTCAST_API_KEY` only, sends it only as a header, stops on the first failure without retrying, keeps raw responses in ignored `data/raw/`, and writes a trimmed `data/rentcast-snapshot.json` with no agent contacts. `src/data/rentcast.ts` maps each record and leaves pets, yard, laundry, garage and flood unknown, because RentCast doesn't state them; an HOA fee marks "has an HOA" and a missing one stays unknown. The server loads the snapshot when it exists and otherwise the demo data, and labels it "Listing data via RentCast API". Nothing at runtime calls RentCast.
+  - **Checks.** 16 new tests in `test/unit/rentcast.test.ts`, including the 11th call refused, a failed call still counted, a dry run making no call, and a guard that runtime code has no RentCast host or key header. Unit and integration: 201 of 201.
+  - **Not done.** No key yet, so no real fetch. After the fetch, revoke the key. The snapshot can only be committed while the repo stays private.
+
 - pass 13: real data at scale, written down.
   - **Why.** Queue item #11, and Jordi's ask: RentCast is fine for now, but the write-up needs a concrete plan for owning the listing pipeline end to end rather than depending on someone else's API.
   - **What.** New `docs/REAL-DATA-PLAN.md`: start from county parcel rolls to find likely rentals, map owners to managers and managers to their software, ingest first-party with permission (Buildium's public MITS feed, then partner feeds from AppFolio, Yardi and Entrata the way Dwellsy gets them), dedupe on the parcel ID, drop a listing the day it leaves its source, and check the lister against the owner of record. For sale: a brokerage and MLS feeds over the RESO Web API, starting on RESO's Unlock MLS reference server. Phases, metrics (coverage, freshness, ghost rate) and what stays off the table. A short README section summarizes it; DESIGN.md links it.

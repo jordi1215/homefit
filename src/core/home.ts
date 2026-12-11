@@ -3,13 +3,13 @@ import { defaultSource, type ListingSource } from "../data/source.js";
 import { BUY_ONLY, RENT_ONLY, TAGS, TAG_LABELS, type Listing } from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import type { CompareOutput, DetailOutput, HomeCard, SearchInput } from "./schemas.js";
-import { DEMO_LABEL, commuteMinutes, floodLabel, matchAgainst, monthlyFor, tagState } from "./search.js";
+import { DEMO_LABEL, RENTCAST_LABEL, commuteMinutes, floodLabel, matchAgainst, monthlyFor, tagState } from "./search.js";
 import { verdicts } from "./verdict.js";
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
 function dataInfo(source: ListingSource) {
-  return { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : "Listing data" };
+  return { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : RENTCAST_LABEL };
 }
 
 function baseCard(l: Listing): HomeCard {

@@ -1,0 +1,102 @@
+import { NEIGHBORHOODS, haversineKm } from "./places.js";
+import type { Listing, MetroId, Mode, PropertyType } from "../types.js";
+
+/**
+ * Turns RentCast listings into homefit listings. Runtime code only ever reads
+ * a snapshot file that scripts/fetch-rentcast.ts wrote; nothing here calls RentCast.
+ */
+
+/** The RentCast listing fields homefit reads. Everything else is dropped, agent contacts included. */
+export interface RentCastListing {
+  id: string;
+  formattedAddress?: string;
+  addressLine1?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  latitude?: number;
+  longitude?: number;
+  propertyType?: string;
+  bedrooms?: number;
+  bathrooms?: number;
+  squareFootage?: number;
+  yearBuilt?: number;
+  hoa?: { fee?: number };
+  status?: string;
+  price?: number;
+  daysOnMarket?: number;
+  lastSeenDate?: string;
+}
+
+export const RENTCAST_SOURCE = "RentCast API";
+
+const TYPES: Record<string, PropertyType> = {
+  "Single Family": "house",
+  Condo: "condo",
+  Townhouse: "townhouse",
+  Apartment: "apartment",
+  "Multi-Family": "apartment",
+};
+
+/** How far a listing may be from a covered neighborhood's center to be filed under it. */
+const HOOD_KM = 2.5;
+
+function neighborhoodFor(lat: number, lng: number, metro: MetroId, city: string): string {
+  let best: { name: string; km: number } | undefined;
+  for (const h of NEIGHBORHOODS) {
+    if (h.metro !== metro) continue;
+    const km = haversineKm(lat, lng, h.lat, h.lng);
+    if (km <= HOOD_KM && (!best || km < best.km)) best = { name: h.name, km };
+  }
+  return best?.name ?? city;
+}
+
+/**
+ * One RentCast listing as a homefit listing, or undefined when it lacks what a card needs
+ * (location, price, beds, baths) or is a type homefit doesn't show (land, manufactured).
+ * RentCast states no pets, yard, laundry or garage, so those tags stay unknown, never false.
+ */
+export function toListing(r: RentCastListing, opts: { mode: Mode; metro: MetroId; asOf: string }): Listing | undefined {
+  const propertyType = r.propertyType ? TYPES[r.propertyType] : undefined;
+  const { latitude: lat, longitude: lng, price, bedrooms: beds, bathrooms: baths } = r;
+  if (!propertyType || lat === undefined || lng === undefined || !price || beds === undefined || baths === undefined) return undefined;
+  if (!r.city || !r.state || !r.zipCode || !r.lastSeenDate) return undefined;
+
+  const listing: Listing = {
+    id: `rc:${r.id}`,
+    mode: opts.mode,
+    address: r.addressLine1 ?? r.formattedAddress ?? r.id,
+    neighborhood: neighborhoodFor(lat, lng, opts.metro, r.city),
+    city: r.city,
+    state: r.state,
+    zip: r.zipCode,
+    metro: opts.metro,
+    lat,
+    lng,
+    price,
+    beds,
+    baths,
+    sqft: r.squareFootage,
+    yearBuilt: r.yearBuilt,
+    propertyType,
+    daysOnMarket: r.daysOnMarket ?? 0,
+    lastSeenDate: r.lastSeenDate.slice(0, 10),
+    tags: {},
+    flood: { status: "not_in_listing" },
+    source: { name: RENTCAST_SOURCE, kind: "rentcast", asOf: opts.asOf },
+  };
+  const fee = r.hoa?.fee;
+  if (opts.mode === "buy" && fee !== undefined && fee > 0) {
+    // A fee on file means there is an HOA. No fee on file means unknown, not "no HOA".
+    listing.hoaMonthly = fee;
+    listing.tags.no_hoa = { status: "ok", value: false, source: RENTCAST_SOURCE, asOf: opts.asOf };
+  }
+  return listing;
+}
+
+/** What scripts/fetch-rentcast.ts writes and the server reads. */
+export interface ListingSnapshot {
+  notice: string;
+  asOf: string;
+  listings: Listing[];
+}

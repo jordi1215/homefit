@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "npm run widget:build && tsx src/server/dev.ts",
     "data:generate": "tsx scripts/generate-demo-data.ts",
+    "data:rentcast": "tsx scripts/fetch-rentcast.ts",
     "widget:build": "tsx scripts/build-widget.ts",
     "typecheck": "tsc --noEmit",
     "test": "npm run widget:build && npm run typecheck && vitest run",

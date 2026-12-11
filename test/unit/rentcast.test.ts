@@ -1,0 +1,169 @@
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { HARD_CAP, plan, reserveCall, run } from "../../scripts/fetch-rentcast.js";
+import { searchHomes } from "../../src/core/search.js";
+import { getHome } from "../../src/core/home.js";
+import { toListing, type RentCastListing } from "../../src/data/rentcast.js";
+import { SnapshotSource, loadSource } from "../../src/data/source.js";
+
+const AS_OF = "2026-12-11";
+const raw = (over: Partial<RentCastListing> = {}): RentCastListing => ({
+  id: "1100-Kinney-Ave,-Austin,-TX-78704",
+  formattedAddress: "1100 Kinney Ave, Austin, TX 78704",
+  addressLine1: "1100 Kinney Ave",
+  city: "Austin",
+  state: "TX",
+  zipCode: "78704",
+  latitude: 30.2588,
+  longitude: -97.769,
+  propertyType: "Single Family",
+  bedrooms: 3,
+  bathrooms: 2,
+  squareFootage: 1500,
+  yearBuilt: 1962,
+  status: "Active",
+  price: 3200,
+  daysOnMarket: 9,
+  lastSeenDate: "2026-12-10T08:00:00.000Z",
+  ...over,
+});
+const tmp = () => mkdtempSync(join(tmpdir(), "homefit-rc-"));
+
+describe("toListing", () => {
+  it("maps the fields a card shows, files it under the nearest covered neighborhood, and drops the rest", () => {
+    const l = toListing({ ...raw(), listingAgent: { email: "a@b.c" } } as RentCastListing, { mode: "rent", metro: "austin", asOf: AS_OF })!;
+    expect(l).toMatchObject({ id: "rc:1100-Kinney-Ave,-Austin,-TX-78704", address: "1100 Kinney Ave", neighborhood: "Zilker", city: "Austin", zip: "78704", propertyType: "house", price: 3200, beds: 3, baths: 2, lastSeenDate: "2026-12-10" });
+    expect(l.source).toEqual({ name: "RentCast API", kind: "rentcast", asOf: AS_OF });
+    expect(JSON.stringify(l)).not.toContain("a@b.c");
+  });
+
+  it("leaves pets, yard, laundry and garage unknown, because RentCast doesn't state them", () => {
+    expect(toListing(raw(), { mode: "rent", metro: "austin", asOf: AS_OF })!.tags).toEqual({});
+    expect(toListing(raw(), { mode: "rent", metro: "austin", asOf: AS_OF })!.flood).toEqual({ status: "not_in_listing" });
+  });
+
+  it("reads an HOA fee as 'has an HOA', and a missing fee as unknown, never 'no HOA'", () => {
+    const withFee = toListing(raw({ hoa: { fee: 250 } }), { mode: "buy", metro: "austin", asOf: AS_OF })!;
+    expect(withFee.hoaMonthly).toBe(250);
+    expect(withFee.tags.no_hoa).toMatchObject({ status: "ok", value: false });
+    expect(toListing(raw(), { mode: "buy", metro: "austin", asOf: AS_OF })!.tags.no_hoa).toBeUndefined();
+  });
+
+  it("files a listing away from every covered neighborhood under its city", () => {
+    expect(toListing(raw({ city: "Cedar Park", latitude: 30.5052, longitude: -97.8203 }), { mode: "rent", metro: "austin", asOf: AS_OF })!.neighborhood).toBe("Cedar Park");
+  });
+
+  it("skips listings a card can't show: no location, no price, land or manufactured", () => {
+    for (const bad of [{ latitude: undefined }, { price: 0 }, { propertyType: "Land" }, { propertyType: "Manufactured" }, { bedrooms: undefined }]) {
+      expect(toListing(raw(bad as Partial<RentCastListing>), { mode: "rent", metro: "austin", asOf: AS_OF })).toBeUndefined();
+    }
+  });
+});
+
+describe("the fetch script's call cap", () => {
+  it("plans four calls, under the cap", () => {
+    expect(plan()).toHaveLength(4);
+    expect(plan().length).toBeLessThanOrEqual(HARD_CAP);
+  });
+
+  it(`counts every attempt and refuses the ${HARD_CAP + 1}th`, () => {
+    const file = join(tmp(), "usage.json");
+    for (let i = 1; i <= HARD_CAP; i++) expect(reserveCall(file)).toBe(i);
+    expect(() => reserveCall(file)).toThrow(/cap of 10/);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ attempts: HARD_CAP });
+  });
+
+  const opts = (dir: string, fetchImpl: typeof fetch, over = {}) => ({
+    apiKey: "test-key",
+    dryRun: false,
+    fetch: fetchImpl,
+    usageFile: join(dir, "usage.json"),
+    rawDir: join(dir, "raw"),
+    snapshotFile: join(dir, "snapshot.json"),
+    asOf: AS_OF,
+    log: () => {},
+    ...over,
+  });
+
+  it("makes no call on a dry run, and needs no key for it", async () => {
+    const dir = tmp();
+    const f = vi.fn();
+    await run(opts(dir, f as unknown as typeof fetch, { dryRun: true, apiKey: undefined }));
+    expect(f).not.toHaveBeenCalled();
+    expect(existsSync(join(dir, "usage.json"))).toBe(false);
+  });
+
+  it("refuses to run without a key in the environment", async () => {
+    await expect(run(opts(tmp(), vi.fn() as unknown as typeof fetch, { apiKey: undefined }))).rejects.toThrow(/RENTCAST_API_KEY/);
+  });
+
+  it("counts a failed call too, and stops without retrying", async () => {
+    const dir = tmp();
+    const f = vi.fn().mockRejectedValue(new Error("timeout"));
+    await expect(run(opts(dir, f))).rejects.toThrow("timeout");
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(readFileSync(join(dir, "usage.json"), "utf8"))).toEqual({ attempts: 1 });
+  });
+
+  it("stops at the cap even across runs", async () => {
+    const dir = tmp();
+    writeFileSync(join(dir, "usage.json"), JSON.stringify({ attempts: HARD_CAP - 1 }));
+    const f = vi.fn().mockResolvedValue(new Response(JSON.stringify([raw()])));
+    await expect(run(opts(dir, f))).rejects.toThrow(/cap/);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the key only as a header, writes raw responses aside, and a trimmed snapshot the server can load", async () => {
+    const dir = tmp();
+    const f = vi.fn().mockImplementation(async () => new Response(JSON.stringify([raw(), raw({ id: "x", propertyType: "Land" })])));
+    const snap = (await run(opts(dir, f)))!;
+    expect(f).toHaveBeenCalledTimes(4);
+    for (const [url, init] of f.mock.calls) {
+      expect(url).not.toContain("test-key");
+      expect((init as RequestInit).headers).toMatchObject({ "X-Api-Key": "test-key" });
+    }
+    expect(readdirSync(join(dir, "raw"))).toHaveLength(4);
+    expect(snap.listings).toHaveLength(4);
+    const source = loadSource(new URL(`file://${join(dir, "snapshot.json")}`));
+    expect(source.kind).toBe("rentcast");
+    expect(source.asOf).toBe(AS_OF);
+  });
+});
+
+describe("serving a snapshot", () => {
+  it("falls back to the labeled demo data when there is no snapshot", () => {
+    const s = loadSource(new URL(`file://${join(tmp(), "missing.json")}`));
+    expect(s.kind).toBe("demo");
+    expect(s.all().length).toBeGreaterThan(100);
+  });
+
+  it("falls back to demo data when the snapshot is empty", () => {
+    const file = join(tmp(), "empty.json");
+    writeFileSync(file, JSON.stringify({ notice: "", asOf: AS_OF, listings: [] }));
+    expect(loadSource(new URL(`file://${file}`)).kind).toBe("demo");
+  });
+
+  it("searches RentCast listings like any other, credits the source, and never calls them demo data", () => {
+    const listings = [raw(), raw({ id: "b", latitude: 30.2475, longitude: -97.7435, price: 2400, bedrooms: 2 })].map((r) => toListing(r, { mode: "rent", metro: "austin", asOf: AS_OF })!);
+    const source = new SnapshotSource("rentcast", { asOf: AS_OF, listings });
+    const r = searchHomes({ mode: "rent", place: "Austin, TX", beds_min: 2, must_have: ["fenced_yard"] }, source);
+    if (!r.ok) throw new Error(r.message);
+    expect(r.output.data).toEqual({ kind: "rentcast", asOf: AS_OF, label: "Listing data via RentCast API" });
+    // Nothing states a yard, so nothing is excluded for it and nothing claims one.
+    expect(r.output.total_matches).toBe(2);
+    for (const h of r.output.homes) expect(h.matched.find((c) => c.field === "must_have:fenced_yard")?.status).not.toBe("met");
+    const home = getHome(listings[0]!.id, source);
+    expect(home.ok && home.output.data.label).toBe("Listing data via RentCast API");
+  });
+
+  it("keeps RentCast out of the server: no API host or key header in runtime code", () => {
+    const files = ["src/data/source.ts", "src/data/rentcast.ts", "src/core/search.ts", "src/core/home.ts", "src/server/mcp.ts", "api/mcp.ts"];
+    for (const f of files) {
+      const text = readFileSync(f, "utf8");
+      expect(text, f).not.toContain("api.rentcast.io");
+      expect(text, f).not.toMatch(/x-api-key/i);
+    }
+  });
+});
