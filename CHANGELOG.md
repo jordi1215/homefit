@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- pass 17: the write-up a reviewer reads first.
+  - **Why.** The judging notes (`notes/research/07-judging.md`) expect a README that says what homefit does better than the portals' ChatGPT apps, how it handled real requests (including the ones it couldn't), the business model and the cut list. All four lived in research notes or a test file.
+  - **What.** The query bank's data moved to `test/fixtures/query-bank.ts`; `npm run docs:query-bank` runs it through the real search and writes `docs/QUERY-BANK.md` (25 requests, totals, one row each). The README gains "Why not Zillow's app in ChatGPT?", "How it handles real requests", "Business model" and "Cut, on purpose".
+  - **Checks.** A test fails if `docs/QUERY-BANK.md` differs from what the script writes. Unit and integration: 221 of 221.
+  - **Not done.** The table says what each request got, not yet what changed because of it. The portal comparison rests on search results and press coverage, not on side-by-side runs.
+
 - pass 16: one log line per tool call, and a real `/health`.
   - **Why.** `notes/research/07-judging.md` §4 says HiringCafe's own ChatGPT app logs tool success, result counts and the filter categories used, never the raw prompt, and §5 weights observability and a health endpoint at 20% between them. homefit logged nothing, so there was no way to answer "does it work in the wild" or "what do people ask that we can't check". `/health` returned `{ok:true}`, which proves the process is up and nothing else.
   - **What.** `src/server/telemetry.ts` wraps all four handlers in one place and emits a single JSON line per call: tool, `ok`, an `error_kind` on failure, `duration_ms`, and counts per tool. A search adds the mode, the coarse metro, which filter categories were set, the must-have and nice-to-have tags, the result and match counts, a `zero_result` flag, which recovery paths it offered, and the receipt's lines counted by their own statuses (`applied`, `approximated`, `unverified`, `declined`, `unsupported`). `get_home` and `compare_homes` add id counts and how many resolved. `estimate_monthly_cost` adds the state. The sink is a function argument on `createServer`, so tests capture lines instead of stdout. `GET /health` now answers `{ok, data: {kind, asOf, listings}, version}` from the snapshot already in memory, on the local server and as `api/health.ts` on Vercel, with no network call. `resolvePlace` now returns the metro it resolved to, which is the only part of a place argument that is ever logged.

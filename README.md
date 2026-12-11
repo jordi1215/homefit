@@ -10,6 +10,8 @@ A ChatGPT app (an MCP Apps server, the standard OpenAI Apps/Plugins build on) th
 
 HomeFit is a ChatGPT app for finding a home to rent or buy in the US. You describe what you want in chat; ChatGPT calls the `search_homes` tool, and a widget shows a price-pin map of the matching homes over their cards, a receipt of how each ask was handled, and follow-ups (cheaper, compare, tour checklist). All listings are synthetic demo data: 123 made-up homes in Austin, TX and the SF Peninsula, CA. None are real or available.
 
+**Why not Zillow's app in ChatGPT?** Zillow, Redfin, Realtor.com and Apartments.com all have ChatGPT apps, and each one previews listings and sends you back to its own site, its agents or its lender. homefit ranks only by fit to what you asked, says for every criterion whether it was applied, approximated, not checked or declined, and tells you what each home is missing. None of the portal apps documents that kind of receipt. The same idea as HiringCafe for jobs: the search works for the person searching.
+
 **Live MCP server:** `https://homefit-theta.vercel.app/mcp` (Streamable HTTP, no auth).
 
 **Add it in ChatGPT** (web; OpenAI's [Add custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server) guide, checked Dec 10, 2026): go to Plugins, select +, then **Add custom MCP server**. Enter a name, paste the URL above, choose no authentication, accept the risk warning, and select **Create as a plugin**. Then use it in a new chat. Developer mode isn't needed anymore. Which plans can add custom servers depends on the account and workspace.
@@ -121,6 +123,24 @@ Layout:
 - `src/widget/main.ts` and `src/widget/app.html`: the widget, on the ext-apps `App` client with `window.openai` as a legacy fallback. `npm run widget:build` bundles them with esbuild into `src/widget/html.ts`, which the server serves. `npm run widget:render -- '<search_homes args>'` renders the results view with no browser and checks the pin map's geometry, for environments where Playwright can't fetch Chromium.
 - `harness/`: the local MCP Apps host used by `npm run harness` and the widget tests.
 - `api/mcp.ts`, `api/health.ts` and `vercel.json`: the Vercel Function entries; `/mcp` and `/health` rewrite to them.
+
+## How it handles real requests
+
+[`docs/QUERY-BANK.md`](docs/QUERY-BANK.md) runs 25 requests from the user research through the real `search_homes` and shows what happened to each. Only 2 of the 25 had every ask applied as written. 19 asked for something the listing data has no field for, such as an RV gate or "move-in ready", and each of those comes back marked not checked rather than silently dropped. 3 were declined on fair-housing grounds. 7 found no homes, and 6 of those came back with a filter to relax or near misses to look at. A test fails if the table and the code drift apart, so the numbers stay true. The asks marked not checked are the backlog: each one is a field worth extracting from listing descriptions, the way HiringCafe extracts fields from job posts.
+
+## Business model
+
+Searching stays free, and ranking is never for sale. OpenAI's app rules bar ads inside an app, and paying for referrals on mortgages, title or brokerage runs into RESPA Section 8 and state licensing. So revenue, if it comes, is a flat subscription for property managers and listing agents: demand data (what renters and buyers ask for that their listings don't say) and listing-quality tools. Never leads, and never placement. Details in `notes/research/08-monetization.md`.
+
+## Cut, on purpose
+
+- **Saved searches and alerts:** need storage, email and a write tool with approval.
+- **Photos and schools:** no free licensed source.
+- **Crime, "safe neighborhood", noise, Walk Score:** fair-housing risk or branding rules. "Safe neighborhood" is declined with an explanation, not ignored.
+- **Embeddings and reranking:** no visible gain at 123 listings. Worth revisiting at real-data scale.
+- **ChatGPT directory submission:** review takes weeks; the server URL works today.
+
+The reasons for each are in [`docs/DESIGN.md`](docs/DESIGN.md#10-cut-and-why).
 
 ## What I'd measure
 
