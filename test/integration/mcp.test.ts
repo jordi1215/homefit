@@ -11,10 +11,20 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { compareOutputSchema, detailOutputSchema, searchOutputSchema } from "../../src/core/schemas.js";
 import { defaultSource } from "../../src/data/source.js";
 import { startServer } from "../../src/server/dev.js";
+import healthHandler from "../../api/health.js";
 import iconHandler from "../../api/icon.js";
+import pkg from "../../package.json" with { type: "json" };
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let client: Client;
+
+/**
+ * The server writes one JSON telemetry line per tool call to stdout. Collect
+ * them here rather than let them through: the run stays quiet, and the lines
+ * are the real production output, not an injected test sink.
+ */
+const stdout: string[] = [];
+let realLog: typeof console.log;
 
 const DEMO_QUERY = {
   mode: "rent",
@@ -28,6 +38,8 @@ const DEMO_QUERY = {
 };
 
 beforeAll(async () => {
+  realLog = console.log;
+  console.log = (...args: unknown[]) => void stdout.push(args.map(String).join(" "));
   server = await startServer(0);
   client = new Client({ name: "homefit-test", version: "1.0.0" });
   await client.connect(new StreamableHTTPClientTransport(new URL(server.url)));
@@ -36,6 +48,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await client?.close();
   await server?.close();
+  console.log = realLog;
 });
 
 describe("initialize", () => {
@@ -253,8 +266,45 @@ describe("http", () => {
     expect(res.status).toBe(405);
   });
 
-  it("serves /health", async () => {
+  it("serves /health with the loaded snapshot and the package version", async () => {
     const res = await fetch(server.url.replace("/mcp", "/health"));
-    expect(await res.json()).toEqual({ ok: true });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/json");
+    expect(await res.json()).toEqual({
+      ok: true,
+      data: { kind: defaultSource.kind, asOf: defaultSource.asOf, listings: defaultSource.all().length },
+      version: pkg.version,
+    });
+  });
+
+  it("answers /health the same way on Vercel, which vercel.json routes to api/health", async () => {
+    const vercel = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")) as { rewrites: { source: string; destination: string }[] };
+    expect(vercel.rewrites).toContainEqual({ source: "/health", destination: "/api/health" });
+
+    const http = createHttpServer(healthHandler);
+    await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
+    try {
+      const res = await fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}/health`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true, data: { listings: defaultSource.all().length } });
+    } finally {
+      await new Promise<void>((resolve) => http.close(() => resolve()));
+    }
+  });
+});
+
+describe("telemetry", () => {
+  it("writes one JSON line per tool call, and no text from the input", async () => {
+    const needle = "Qzzyx7Needle";
+    const before = stdout.length;
+
+    await client.callTool({ name: "search_homes", arguments: { ...DEMO_QUERY, place: `Zilker ${needle}` } });
+
+    const written = stdout.slice(before);
+    expect(written).toHaveLength(1);
+    expect(JSON.parse(written[0]!)).toMatchObject({ event: "tool_call", tool: "search_homes", ok: true, mode: "rent", metro: "austin" });
+    expect(written[0]).not.toContain(needle);
+    expect(written[0]).not.toContain("natural light");
   });
 });

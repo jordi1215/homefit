@@ -6,6 +6,10 @@
       "destination": "/api/mcp"
     },
     {
+      "source": "/health",
+      "destination": "/api/health"
+    },
+    {
       "source": "/icon.png",
       "destination": "/api/icon"
     },
@@ -17,6 +21,10 @@
   "functions": {
     "api/mcp.ts": {
       "maxDuration": 10,
+      "includeFiles": "data/*.json"
+    },
+    "api/health.ts": {
+      "maxDuration": 5,
       "includeFiles": "data/*.json"
     }
   }

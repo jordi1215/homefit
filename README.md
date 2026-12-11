@@ -98,8 +98,8 @@ This builds the widget, typechecks, then runs:
 
 | Level | Where | What |
 |---|---|---|
-| Unit | `test/unit` | Filters and ranking, the receipt, relaxation, place resolution, the fair-housing lexicon (15 declined, 15 allowed), monthly cost to the cent, the 28-query bank from `notes/research/04-user-needs.md`, and checks that the committed data and widget match their generators. |
-| Integration | `test/integration` | Starts the HTTP server on a random port and calls every tool and the widget resource with the SDK's real MCP client. |
+| Unit | `test/unit` | Filters and ranking, the receipt, relaxation, place resolution, the fair-housing lexicon (15 declined, 15 allowed), monthly cost to the cent, the 28-query bank from `notes/research/04-user-needs.md`, the tool-call log line including a guard that no input text reaches it, and checks that the committed data and widget match their generators. |
+| Integration | `test/integration` | Starts the HTTP server on a random port and calls every tool and the widget resource with the SDK's real MCP client. Also checks `/health` on both the local server and the Vercel function, and that a real tool call writes one log line to stdout. |
 | Widget | `test/widget` | Headless Chromium renders the widget in the harness's MCP Apps host. It checks the `ui/initialize` handshake, inline first render, six cards, receipt chips, watch-outs, demo label, detail through `tools/call`, `ui/update-model-context`, compare through `ui/message`, the inline and fullscreen pin maps (price labels, pin-to-card highlighting from pointer and keyboard, the commute anchor), frame sizing, the `window.openai` fallback, and no console errors. `conversation.test.ts` plays a five-turn conversation (search, strict re-run, cheaper, compare, tour checklist) and checks that the criteria carry over. It writes the screenshots in `docs/screens/`. |
 
 ## What's in it
@@ -117,10 +117,54 @@ Layout:
 
 - `src/core`: search, receipt, ranking, places, fair-housing lexicon, monthly cost, input and output schemas.
 - `src/data`: the place gazetteer and the `ListingSource` seam. `data/demo-listings.json` is built by `npm run data:generate` (fixed seed).
-- `src/server`: the MCP server (`mcp.ts`), the stateless HTTP handler (`http.ts`) and the local server (`dev.ts`).
+- `src/server`: the MCP server (`mcp.ts`), the stateless HTTP handler (`http.ts`), the local server (`dev.ts`), the one tool-call log line (`telemetry.ts`) and the `/health` payload (`health.ts`).
 - `src/widget/main.ts` and `src/widget/app.html`: the widget, on the ext-apps `App` client with `window.openai` as a legacy fallback. `npm run widget:build` bundles them with esbuild into `src/widget/html.ts`, which the server serves. `npm run widget:render -- '<search_homes args>'` renders the results view with no browser and checks the pin map's geometry, for environments where Playwright can't fetch Chromium.
 - `harness/`: the local MCP Apps host used by `npm run harness` and the widget tests.
-- `api/mcp.ts` and `vercel.json`: the Vercel Function entry; `/mcp` rewrites to it.
+- `api/mcp.ts`, `api/health.ts` and `vercel.json`: the Vercel Function entries; `/mcp` and `/health` rewrite to them.
+
+## What I'd measure
+
+Every tool call writes one JSON line to stdout, which Vercel captures. A search looks like this:
+
+```json
+{"event":"tool_call","tool":"search_homes","ok":true,"duration_ms":15.5,"mode":"rent","metro":"austin",
+ "filters":["max_price","beds_min","must_have","nice_to_have","pets","other_requests"],
+ "must_have":["in_unit_laundry"],"nice_to_have":["fenced_yard"],
+ "shown":6,"total_matches":10,"zero_result":false,
+ "near_misses":0,"single_changes":false,"relaxation":false,"nearby":false,
+ "receipts":{"applied":7,"approximated":0,"unverified":0,"declined":0,"unsupported":1}}
+```
+
+| Field | What it is for |
+|---|---|
+| `tool`, `ok`, `error_kind` | Which tool ran and whether it answered. `error_kind` is one of `place_not_covered`, `not_found`, `bad_ids`, `unhandled`. |
+| `duration_ms` | Latency of the handler itself. |
+| `mode`, `metro` | Rent against buy, and which covered area. `metro` is `austin`, `sf_peninsula` or `unresolved`. |
+| `filters` | Which filter categories the model set, by field name, in schema order. |
+| `must_have`, `nice_to_have` | The tags asked for, from the fixed tag enum. Says which features people actually want. |
+| `shown`, `total_matches`, `zero_result` | How many homes matched and how many the widget got. |
+| `near_misses`, `single_changes`, `relaxation`, `nearby` | Which recovery paths a thin result offered. |
+| `receipts` | The receipt's lines counted by their own status: `applied`, `approximated`, `unverified`, `declined`, `unsupported`. |
+| `id_count`, `found`, `not_found` | `get_home` and `compare_homes`: how many ids came in and how many resolved. Bad ids mean the model is inventing them or losing the last result. |
+| `with_criteria` | `compare_homes`: whether the model carried the search criteria over, which is what makes the verdicts honest. |
+| `state` | `estimate_monthly_cost`: the two-letter state, which picks the tax and insurance rates. |
+
+The metrics I'd watch, in the order I'd act on them:
+
+- **Tool success rate.** `ok` over all lines, per tool. A rising `place_not_covered` rate says the coverage claim in the tool description is not landing.
+- **Latency.** p50 and p95 of `duration_ms`, per tool.
+- **Zero-result rate.** `zero_result` over search lines, split by `metro` and `mode`. This is the number that says whether the catalog or the filters are wrong.
+- **Near-miss recovery rate.** How often a `zero_result` search is followed by a search that finds homes. The fallback fields say what was offered, so a low recovery rate with `relaxation: true` means the suggestion was offered and ignored, which is a copy problem, not a data problem.
+- **Refinement rate.** `exclude_ids` in `filters` marks a "show me others" refinement outright. Other refinements read as repeated search lines with the same `mode` and `metro` and a changed `filters` set. A conversation id would make this exact, and the server deliberately does not receive one.
+- **Compare rate.** `compare_homes` lines over search lines, and `with_criteria` within them.
+- **Criteria declined rate.** `receipts.declined` over search lines. This is the fair-housing signal. It counts how often someone asks for something the server refuses to filter on, so I can tell whether the refusal text is doing its job.
+- **Approximated and not-stated rates.** `receipts.approximated` and `receipts.unverified` are the backlog of what users ask that the data cannot confirm yet. `unsupported` is the same for asks that fit no field at all. Those three counts decide which field to add next.
+
+Clicks through to a listing cannot be measured yet, because the demo cards have no outbound link to click. Real listings would carry a source URL, and the click would be the one event worth adding.
+
+These are the same signals HiringCafe's own ChatGPT app reports, per its public docs and the sources in [`notes/research/07-judging.md`](notes/research/07-judging.md): tool success, result counts and the filter categories used, never the raw prompt. Nothing in the conversation beyond the structured tool input reaches this server, so there is nothing else it could log. The line never carries the `place` string as typed, the `other_requests` text, an address, a listing id, a header, an IP or any user identifier. `src/server/telemetry.ts` holds that rule in one place, and `test/unit/telemetry.test.ts` fails if a distinctive string from the input ever reaches a line.
+
+The lines sit in Vercel's log view. Nothing aggregates them yet.
 
 ## Future direction: real data at scale
 
@@ -133,6 +177,13 @@ With a free RentCast key in your shell (never in Vercel or the repo): `RENTCAST_
 ## Live server
 
 Deployed on Vercel Hobby (free tier): `https://homefit-theta.vercel.app/mcp`. Add it in ChatGPT under Plugins → + → **Add custom MCP server**, with no authentication; developer mode isn't needed. Other deployment URLs sit behind Vercel Authentication; use this one.
+
+`GET /health` says which snapshot is loaded without calling anything:
+
+```bash
+curl https://homefit-theta.vercel.app/health
+# {"ok":true,"data":{"kind":"demo","asOf":"2026-12-09","listings":123},"version":"1.0.0"}
+```
 
 ## Not done yet
 

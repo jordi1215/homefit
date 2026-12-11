@@ -4,7 +4,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import * as z from "zod";
 import { defaultSource, type ListingSource } from "../data/source.js";
 import { compareHomes, getHome } from "../core/home.js";
-import { estimateMonthly } from "../core/monthly.js";
+import { estimateMonthly, type MonthlyInput } from "../core/monthly.js";
 import {
   compareInputShape,
   compareOutputShape,
@@ -14,8 +14,9 @@ import {
   searchToolInputSchema,
   searchOutputShape,
 } from "../core/schemas.js";
-import type { CompareOutput } from "../core/schemas.js";
+import type { CompareOutput, SearchInput } from "../core/schemas.js";
 import { searchHomes, searchSummary } from "../core/search.js";
+import { idFields, logged, searchArgFields, searchResultFields, stdoutSink, type LogSink } from "./telemetry.js";
 import { WIDGET_HTML } from "../widget/html.js";
 
 export const WIDGET_URI = "ui://homefit/app.html";
@@ -75,7 +76,7 @@ function errorResult(message: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text: message }] };
 }
 
-export function createServer(source: ListingSource = defaultSource): McpServer {
+export function createServer(source: ListingSource = defaultSource, log: LogSink = stdoutSink): McpServer {
   const server = new McpServer({
     name: "homefit",
     title: "HomeFit",
@@ -123,11 +124,16 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
       annotations: { title: "Search homes", ...READ_ONLY },
       _meta: widgetMeta("Searching homes…", "Homes found"),
     },
-    async (args) => {
+    logged(log, "search_homes", (args: SearchInput) => {
+      const fields = searchArgFields(args);
       const r = searchHomes(args, source);
-      if (!r.ok) return errorResult(r.message);
-      return { content: [{ type: "text", text: searchSummary(r.output) }], structuredContent: r.output };
-    },
+      if (!r.ok) return { ok: false, kind: "place_not_covered", fields, result: errorResult(r.message) };
+      return {
+        ok: true,
+        fields: { ...fields, ...searchResultFields(r.output) },
+        result: { content: [{ type: "text", text: searchSummary(r.output) }], structuredContent: r.output },
+      };
+    }),
   );
 
   registerAppTool(
@@ -142,9 +148,9 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
       annotations: { title: "Get home details", ...READ_ONLY },
       _meta: widgetMeta("Opening home…", "Home details"),
     },
-    async ({ id }) => {
+    logged(log, "get_home", ({ id }: { id: string }) => {
       const r = getHome(id, source);
-      if (!r.ok) return errorResult(r.message);
+      if (!r.ok) return { ok: false, kind: "not_found", fields: idFields([id], 0), result: errorResult(r.message) };
       const { home, monthly, checks } = r.output;
       const text = [
         `${home.address}, ${home.neighborhood}, ${home.city} ${home.state} ${home.zip} (DEMO DATA, not a real listing).`,
@@ -155,8 +161,8 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
           .join(", ")}).`,
         `Checks: ${checks.map((c) => `${c.label}: ${c.value}`).join("; ")}.`,
       ].join("\n");
-      return { content: [{ type: "text", text }], structuredContent: r.output };
-    },
+      return { ok: true, fields: idFields([id], 1), result: { content: [{ type: "text", text }], structuredContent: r.output } };
+    }),
   );
 
   registerAppTool(
@@ -174,11 +180,18 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
       annotations: { title: "Compare homes", ...READ_ONLY },
       _meta: widgetMeta("Comparing homes…", "Comparison ready"),
     },
-    async ({ ids, commute_to, criteria }) => {
+    logged(log, "compare_homes", ({ ids, commute_to, criteria }: { ids: string[]; commute_to?: string; criteria?: SearchInput }) => {
+      // Which ids resolve says why a compare failed, so the error needs no kind of its own.
+      const unique = [...new Set(ids)];
+      const fields = { ...idFields(unique, unique.filter((id) => source.byId(id)).length), with_criteria: Boolean(criteria) };
       const r = compareHomes(ids, { commuteTo: commute_to, criteria }, source);
-      if (!r.ok) return errorResult(r.message);
-      return { content: [{ type: "text", text: compareSummary(r.output) }], structuredContent: r.output };
-    },
+      if (!r.ok) return { ok: false, kind: "bad_ids", fields, result: errorResult(r.message) };
+      return {
+        ok: true,
+        fields,
+        result: { content: [{ type: "text", text: compareSummary(r.output) }], structuredContent: r.output },
+      };
+    }),
   );
 
   server.registerTool(
@@ -191,7 +204,7 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
       outputSchema: monthlyOutputShape,
       annotations: { title: "Estimate monthly cost", ...READ_ONLY },
     },
-    async (args) => {
+    logged(log, "estimate_monthly_cost", (args: MonthlyInput) => {
       const m = estimateMonthly(args);
       const p = m.parts;
       const text = [
@@ -199,8 +212,8 @@ export function createServer(source: ListingSource = defaultSource): McpServer {
         `principal and interest ${usd(p.principal_interest)}, property tax ${usd(p.property_tax)}, insurance ${usd(p.insurance)}, PMI ${usd(p.pmi)}, HOA ${usd(p.hoa)}.`,
         `Assumptions: ${m.assumptions.join("; ")}.`,
       ].join(" ");
-      return { content: [{ type: "text", text }], structuredContent: { ...m } };
-    },
+      return { ok: true, fields: { state: args.state ?? "unset" }, result: { content: [{ type: "text", text }], structuredContent: { ...m } } };
+    }),
   );
 
   return server;

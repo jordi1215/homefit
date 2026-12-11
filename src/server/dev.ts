@@ -1,6 +1,7 @@
 import { createServer as createHttpServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
+import { health } from "./health.js";
 import { handleMcp, readJsonBody } from "./http.js";
 
 /** Local server: POST /mcp, GET /health. Port 0 picks a free port (tests). */
@@ -8,7 +9,7 @@ export async function startServer(port = Number(process.env.PORT ?? 3000)): Prom
   const server = createHttpServer(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
     if (path === "/health") {
-      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true }));
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(health()));
       return;
     }
     if (path !== "/mcp") {
