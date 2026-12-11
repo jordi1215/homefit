@@ -77,6 +77,8 @@ Demo listings are synthetic, so "never invent listings" holds only if the label 
 
 Risk, accepted by Jordi: the brief says "finds US homes", and a grader may read mock data as a miss. The README states the choice and the tradeoff on its first screen, and shows the `ListingSource` seam where a licensed feed plugs in.
 
+Where the data goes after this: [`REAL-DATA-PLAN.md`](REAL-DATA-PLAN.md), a first-party pipeline built from county parcel records and property-management feeds, with the MLS for sale listings.
+
 ### Data shape
 
 ```ts

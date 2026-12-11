@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- pass 13: real data at scale, written down.
+  - **Why.** Queue item #11, and Jordi's ask: RentCast is fine for now, but the write-up needs a concrete plan for owning the listing pipeline end to end rather than depending on someone else's API.
+  - **What.** New `docs/REAL-DATA-PLAN.md`: start from county parcel rolls to find likely rentals, map owners to managers and managers to their software, ingest first-party with permission (Buildium's public MITS feed, then partner feeds from AppFolio, Yardi and Entrata the way Dwellsy gets them), dedupe on the parcel ID, drop a listing the day it leaves its source, and check the lister against the owner of record. For sale: a brokerage and MLS feeds over the RESO Web API, starting on RESO's Unlock MLS reference server. Phases, metrics (coverage, freshness, ghost rate) and what stays off the table. A short README section summarizes it; DESIGN.md links it.
+  - **Sources.** The handoff research (PR #19), plus pages read this pass: Dwellsy's 2020 release (free to landlords, feeds from AppFolio, Entrata and Yardi), RESO's MLS data access page (Unlock MLS reference data for developers), and TCAD's public information page (appraisal roll exports). Facts not confirmed are marked *to check*.
+  - **Tests.** Docs only.
+
 - pass 12: realistic commute times.
   - **Why.** Next in the handoff queue (9b). The San Mateo near misses said "~50 min to Stanford" for what is about a 26 min drive. The estimate timed every trip at 35 km/h, city-street speed, so anything past a few km came out about twice as long as the real drive. That also made every commute filter far stricter than the user asked.
   - **Estimate.** `commuteMinutes` now takes straight-line distance times 1.3 for roads, the first 5 km at 30 km/h, the rest at 85 km/h, plus 3 min to get going. Checked against Uber's published average drive times for six city pairs (San Mateo, Burlingame, Mountain View and San Francisco to Stanford, Daly City to San Francisco, Round Rock to Austin); all land within 5 min. It is still an estimate and stays marked "approximated".

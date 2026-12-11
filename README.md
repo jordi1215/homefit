@@ -122,6 +122,10 @@ Layout:
 - `harness/`: the local MCP Apps host used by `npm run harness` and the widget tests.
 - `api/mcp.ts` and `vercel.json`: the Vercel Function entry; `/mcp` rewrites to it.
 
+## Future direction: real data at scale
+
+Demo data and a RentCast snapshot get the app working; they aren't the plan. The plan is to own the listing pipeline the way HiringCafe owns job postings: find every rental from county parcel records, learn which property-management software each manager uses, take listings straight from that software with permission (Buildium's public feed now, partner feeds from AppFolio, Yardi and Entrata next, as Dwellsy already does), collapse duplicates on the county parcel ID, and drop a listing the day it leaves its source. Homes for sale come from the MLS through a brokerage, starting with a RESO Web API adapter tested on Austin's Unlock MLS reference data. No scraping. The full plan, with phases and the numbers that would show it's working, is in [`docs/REAL-DATA-PLAN.md`](docs/REAL-DATA-PLAN.md).
+
 ## Live server
 
 Deployed on Vercel Hobby (free tier): `https://homefit-theta.vercel.app/mcp`. Add it in ChatGPT under Plugins → + → **Add custom MCP server**, with no authentication; developer mode isn't needed. Other deployment URLs sit behind Vercel Authentication; use this one.
