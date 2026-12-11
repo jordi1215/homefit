@@ -249,6 +249,11 @@ This section decides the grade, so it gets the most care.
 
 **Later, if a ChatGPT or Claude workspace is available:** 12 golden prompts (direct, indirect, negative) scored on "tool called when expected". Log results in a table. Change one metadata field at a time and rerun, as Slides 19 advise. This is not a gate for the first submission, and the README says it was not run.
 
+**Added after this plan was written** (passes 10 to 18; the README's test table summarizes these three levels):
+- Unit: commute estimates against six real city pairs (`commute.test.ts`), the one telemetry line per call including a guard that no input text reaches it (`telemetry.test.ts`), the RentCast mapping and its call cap (`rentcast.test.ts`), and a check that the committed demo data and widget bundle match their generators (`generated.test.ts`).
+- Integration: `/health` on the local server and through `api/health.ts`, and a real tool call writing exactly one log line to stdout.
+- Widget: the `ui/initialize` handshake, inline first render and frame sizing, the inline price-pin map as well as the fullscreen one (price labels, pin-to-card highlighting from pointer and keyboard, the commute anchor), `ui/update-model-context`, compare over `ui/message`, the `window.openai` legacy fallback, and `conversation.test.ts`, a five-turn conversation (search, strict re-run, cheaper, compare, tour checklist) that checks the criteria carry over.
+
 Done means `npm test` is green at all automated levels and an Inspector run of the demo script matches the widget harness output. The widget's behavior inside real ChatGPT stays unverified until someone runs it there.
 
 ## 8. Build order
