@@ -105,7 +105,7 @@ interface Listing {
 
 An absent tag is unknown. A hard `must_have` on an unknown tag does not exclude the home. The home stays in the results with a grey "not stated" chip. This matches Branch's rule that an unchecked criterion never hard-filters. The exception is `must_have_strict: true`, which the user asks for ("only show homes that confirm it", or the widget's "not stated" chip): then an unknown must-have or pet tag excludes the home, and the receipt says "confirmed only".
 
-Freshness rule (the HiringCafe signal): hide listings whose `lastSeenDate` is older than 14 days and report the count as `hidden_stale`.
+Freshness rule (the HiringCafe signal): hide listings whose `lastSeenDate` is older than 14 days and report the count as `hidden_stale`. `days_on_market_min` is a different question (how long a home has been for sale, which a buyer uses as a negotiation signal), so it never un-hides a stale listing: the freshness cut runs first.
 
 ## 4. MCP tools
 
@@ -120,6 +120,8 @@ input {
   max_price?: number;                  // rent per month, or list price
   max_monthly_cost?: number;           // buy only: payment, tax, insurance, HOA
   beds_min?: number; baths_min?: number; sqft_min?: number;
+  year_built_min?: number;             // built in or after this year; an unknown year stays in
+  days_on_market_min?: number;         // listed at least this many days (a negotiation signal)
   property_types?: ("house"|"condo"|"townhouse"|"apartment")[];
   must_have?: Tag[];                   // hard
   must_have_strict?: boolean;          // default false: unknown must_have/pets tags exclude

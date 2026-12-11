@@ -1,6 +1,6 @@
 import { findAnchor, haversineKm, NEIGHBORHOODS, type Anchor } from "../data/places.js";
 import { defaultSource, type ListingSource } from "../data/source.js";
-import { notStatedWatch, SQFT_NOT_STATED, TAG_LABELS, TAG_SHORT, type Listing, type Tag } from "../types.js";
+import { notStatedWatch, SQFT_NOT_STATED, TAG_LABELS, TAG_SHORT, YEAR_BUILT_NOT_STATED, type Listing, type Tag } from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import { resolvePlace } from "./place.js";
 import { classifyRequest } from "./requests.js";
@@ -229,6 +229,39 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
     criteria.push({ field: "sqft_min", ask, kind: "hard", status: "applied", note: "Homes that don't list square footage stay in, marked not stated." });
   }
 
+  if (input.year_built_min !== undefined) {
+    const min = input.year_built_min;
+    const ask = `Built ${min} or later`;
+    filters.push({
+      field: "year_built_min",
+      label: ask,
+      test: (l) => l.yearBuilt === undefined || l.yearBuilt >= min,
+      // Only a home that failed the test gets here, so it has a year. A decade off is a whole step.
+      miss: (l) => ({ label: `Built ${l.yearBuilt!} (you asked ${min} or later)`, off: (min - l.yearBuilt!) / 10 }),
+      drop: (i) => without(i, "year_built_min"),
+    });
+    criteria.push({ field: "year_built_min", ask, kind: "hard", status: "applied", note: "Homes that don't list a year built stay in, marked not stated." });
+  }
+
+  if (input.days_on_market_min !== undefined) {
+    const min = input.days_on_market_min;
+    const ask = `Listed ${min}+ days`;
+    filters.push({
+      field: "days_on_market_min",
+      label: ask,
+      test: (l) => l.daysOnMarket >= min,
+      miss: (l) => ({ label: `Listed ${l.daysOnMarket} days (you asked ${min}+)`, off: (min - l.daysOnMarket) / min / 0.1 }),
+      drop: (i) => without(i, "days_on_market_min"),
+    });
+    criteria.push({
+      field: "days_on_market_min",
+      ask,
+      kind: "hard",
+      status: "applied",
+      note: `Days on the market, not freshness: a listing not seen in ${STALE_DAYS}+ days is still hidden as stale.`,
+    });
+  }
+
   if (input.property_types?.length) {
     const types = input.property_types;
     const ask = types.map((t) => t[0]!.toUpperCase() + t.slice(1)).join(" or ");
@@ -446,6 +479,11 @@ function matchChips(l: Listing, input: SearchInput, p: Plan, omit: ReadonlySet<s
     if (l.sqft === undefined) chips.push({ field: "sqft_min", label: "sq ft: not stated", status: "not_stated" });
     else met("sqft_min", `${l.sqft.toLocaleString("en-US")} sq ft`);
   }
+  if (input.year_built_min !== undefined) {
+    if (l.yearBuilt === undefined) chips.push({ field: "year_built_min", label: "built: not stated", status: "not_stated" });
+    else met("year_built_min", `Built ${l.yearBuilt}`);
+  }
+  if (input.days_on_market_min !== undefined) met("days_on_market_min", `Listed ${l.daysOnMarket} days`);
   if (input.property_types?.length) met("property_types", l.propertyType[0]!.toUpperCase() + l.propertyType.slice(1));
   if (input.avoid_flood_zone) {
     if (l.flood.status === "ok") met("avoid_flood_zone", `Flood: ${l.flood.value.zone}`);
@@ -511,6 +549,7 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
   }
 
   if (input.sqft_min !== undefined && l.sqft === undefined) watch.push(SQFT_NOT_STATED);
+  if (input.year_built_min !== undefined && l.yearBuilt === undefined) watch.push(YEAR_BUILT_NOT_STATED);
   if (l.mode === "buy" && (l.hoaMonthly ?? 0) >= 250) watch.push(`HOA ${usd(l.hoaMonthly!)}/mo`);
   if (l.daysOnMarket > 60) watch.push(`On the market ${l.daysOnMarket} days: ask why`);
   if (l.daysOnMarket <= 7) why.push(`New: listed ${l.daysOnMarket} day${l.daysOnMarket === 1 ? "" : "s"} ago`);

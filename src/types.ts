@@ -79,6 +79,7 @@ export const TAG_LABELS: Record<Tag, string> = {
  */
 export const notStatedWatch = (tag: Tag) => `${TAG_LABELS[tag]}: not stated in the listing`;
 export const SQFT_NOT_STATED = "Square footage not stated";
+export const YEAR_BUILT_NOT_STATED = "Year built not stated";
 
 /** Lower-case nouns for "<tag>: not stated" chips on result cards. */
 export const TAG_SHORT: Record<Tag, string> = {

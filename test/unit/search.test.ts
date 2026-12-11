@@ -39,6 +39,37 @@ describe("hard filters", () => {
     expect(o.homes[0]!.watch_out).toContain("Square footage not stated");
   });
 
+  it("applies year built and days on market, and says so on the card", () => {
+    const base = [
+      listing("new", { yearBuilt: 2015, daysOnMarket: 80 }),
+      listing("old", { yearBuilt: 1962, daysOnMarket: 80 }),
+      listing("fresh", { yearBuilt: 2015, daysOnMarket: 3 }),
+    ];
+    expect(ids(run({ year_built_min: 2000 }, base))).toEqual(["fresh", "new"]);
+    expect(ids(run({ days_on_market_min: 60 }, base))).toEqual(["new", "old"]);
+    expect(ids(run({ year_built_min: 2000, days_on_market_min: 60 }, base))).toEqual(["new"]);
+
+    const o = run({ year_built_min: 2000, days_on_market_min: 60 }, base);
+    expect(o.homes[0]!.matched).toEqual([
+      { field: "year_built_min", label: "Built 2015", status: "met" },
+      { field: "days_on_market_min", label: "Listed 80 days", status: "met" },
+    ]);
+  });
+
+  it("keeps homes with unknown year built, marked not stated", () => {
+    const o = run({ year_built_min: 2000 }, [listing("noyear", { yearBuilt: undefined }), listing("old", { yearBuilt: 1962 })]);
+    expect(ids(o)).toEqual(["noyear"]);
+    expect(o.homes[0]!.watch_out).toContain("Year built not stated");
+    expect(o.homes[0]!.matched).toContainEqual({ field: "year_built_min", label: "built: not stated", status: "not_stated" });
+  });
+
+  it("keeps a stale listing hidden however long it has been on the market", () => {
+    const stale = listing("stale", { daysOnMarket: 90, lastSeenDate: "2026-11-01" });
+    const o = run({ days_on_market_min: 60 }, [stale, listing("seen", { daysOnMarket: 90 })]);
+    expect(ids(o)).toEqual(["seen"]);
+    expect(o.hidden_stale).toBe(1);
+  });
+
   it("excludes a must-have the listing denies, keeps one it doesn't mention", () => {
     const o = run({ must_have: ["garage"] }, [listing("has", { has: ["garage"] }), listing("lacks", { lacks: ["garage"] }), listing("unknown")]);
     expect(ids(o)).toEqual(["has", "unknown"]);

@@ -22,6 +22,8 @@ function assertHardFilters(input: SearchInput, o: SearchOutput) {
     if (input.max_price) expect(l.price).toBeLessThanOrEqual(input.max_price);
     if (input.beds_min !== undefined) expect(l.beds).toBeGreaterThanOrEqual(input.beds_min);
     if (input.baths_min !== undefined) expect(l.baths).toBeGreaterThanOrEqual(input.baths_min);
+    if (input.year_built_min !== undefined && l.yearBuilt !== undefined) expect(l.yearBuilt).toBeGreaterThanOrEqual(input.year_built_min);
+    if (input.days_on_market_min !== undefined) expect(l.daysOnMarket).toBeGreaterThanOrEqual(input.days_on_market_min);
     if (input.property_types) expect(input.property_types).toContain(l.propertyType);
     for (const t of input.must_have ?? []) {
       if (t === "no_hoa" && input.mode === "rent") continue;

@@ -34,9 +34,18 @@ const tmp = () => mkdtempSync(join(tmpdir(), "homefit-rc-"));
 describe("toListing", () => {
   it("maps the fields a card shows, files it under the nearest covered neighborhood, and drops the rest", () => {
     const l = toListing({ ...raw(), listingAgent: { email: "a@b.c" } } as RentCastListing, { mode: "rent", metro: "austin", asOf: AS_OF })!;
-    expect(l).toMatchObject({ id: "rc:1100-Kinney-Ave,-Austin,-TX-78704", address: "1100 Kinney Ave", neighborhood: "Zilker", city: "Austin", zip: "78704", propertyType: "house", price: 3200, beds: 3, baths: 2, lastSeenDate: "2026-12-10" });
+    expect(l).toMatchObject({ id: "rc:1100-Kinney-Ave,-Austin,-TX-78704", address: "1100 Kinney Ave", neighborhood: "Zilker", city: "Austin", zip: "78704", propertyType: "house", price: 3200, beds: 3, baths: 2, sqft: 1500, yearBuilt: 1962, daysOnMarket: 9, lastSeenDate: "2026-12-10" });
     expect(l.source).toEqual({ name: "RentCast API", kind: "rentcast", asOf: AS_OF });
     expect(JSON.stringify(l)).not.toContain("a@b.c");
+  });
+
+  it("leaves a year built RentCast omits unknown, and reads a missing days on market as 0", () => {
+    const l = toListing(raw({ yearBuilt: undefined, squareFootage: undefined, daysOnMarket: undefined }), { mode: "buy", metro: "austin", asOf: AS_OF })!;
+    // year_built_min keeps a home with no year, marked not stated; days_on_market_min has no such
+    // room, because a listing carries one number, so 0 leaves it out of a "sitting 60+ days" search.
+    expect(l.yearBuilt).toBeUndefined();
+    expect(l.sqft).toBeUndefined();
+    expect(l.daysOnMarket).toBe(0);
   });
 
   it("leaves pets, yard, laundry and garage unknown, because RentCast doesn't state them", () => {

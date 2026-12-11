@@ -13,7 +13,7 @@
 import { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { CommuteAnchor, CompareOutput, DetailOutput, HomeCard, MatchChip, SearchInput, SearchOutput } from "../core/schemas.js";
-import { notStatedWatch, SQFT_NOT_STATED, type Tag } from "../types.js";
+import { notStatedWatch, SQFT_NOT_STATED, YEAR_BUILT_NOT_STATED, type Tag } from "../types.js";
 
 type Output = SearchOutput | DetailOutput | CompareOutput;
 type DisplayMode = "inline" | "fullscreen" | "pip";
@@ -379,6 +379,7 @@ const CONFIRM: Record<Tag, string> = {
 function gapLine(c: MatchChip): string | undefined {
   if (c.status !== "not_stated") return undefined;
   if (c.field === "sqft_min") return SQFT_NOT_STATED;
+  if (c.field === "year_built_min") return YEAR_BUILT_NOT_STATED;
   const tag = chipTag(c.field);
   return tag ? notStatedWatch(tag) : undefined;
 }
@@ -407,6 +408,7 @@ function chipTap(o: SearchOutput, home: HomeCard, c: MatchChip): ChipTap | undef
     const what =
       tag ? CONFIRM[tag]
       : c.field === "sqft_min" && e.sqft_min !== undefined ? "at least " + e.sqft_min.toLocaleString("en-US") + " sq ft"
+      : c.field === "year_built_min" && e.year_built_min !== undefined ? "that it was built " + e.year_built_min + " or later"
       : c.field === "avoid_flood_zone" ? "that it is outside a high-risk flood zone"
       : undefined;
     if (!what) return undefined;
@@ -746,7 +748,10 @@ function compareFollowUps(o: CompareOutput): CompareFollowUp[] {
     const gaps = first.matched.flatMap((c) => {
       if (c.status !== "not_stated") return [];
       const tag = chipTag(c.field);
-      return tag ? [CONFIRM[tag]] : c.field === "sqft_min" ? ["the square footage"] : c.field === "avoid_flood_zone" ? ["the flood zone"] : [];
+      if (tag) return [CONFIRM[tag]];
+      if (c.field === "sqft_min") return ["the square footage"];
+      if (c.field === "year_built_min") return ["the year built"];
+      return c.field === "avoid_flood_zone" ? ["the flood zone"] : [];
     });
     out.push({
       kind: "tour",

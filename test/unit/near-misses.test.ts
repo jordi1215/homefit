@@ -175,6 +175,25 @@ describe("near misses", () => {
     expect(o.near_misses).toEqual([]);
   });
 
+  it("name the year built and the days on market with their numbers, and offer the drop", () => {
+    const o = run({ year_built_min: 2000, days_on_market_min: 60 }, [
+      listing("old", { yearBuilt: 1986, daysOnMarket: 80 }),
+      listing("recent", { yearBuilt: 2015, daysOnMarket: 12 }),
+    ]);
+    expect(o.total_matches).toBe(0);
+    expect(misses(o)).toEqual([
+      ["old", ["Built 1986 (you asked 2000 or later)"]],
+      ["recent", ["Listed 12 days (you asked 60+)"]],
+    ]);
+    // Either drop alone adds the home that fails only the other one.
+    expect(o.single_changes?.drops).toEqual([
+      { drop: "Built 2000 or later", field: "year_built_min", adds: 1 },
+      { drop: "Listed 60+ days", field: "days_on_market_min", adds: 1 },
+    ]);
+    expect(o.relaxation).toMatchObject({ drop: "Built 2000 or later", field: "year_built_min", adds: 1, args: { days_on_market_min: 60 } });
+    expect(o.relaxation?.args.year_built_min).toBeUndefined();
+  });
+
   it("name a confirmed missing must-have and a high flood zone", () => {
     const wet = { status: "ok" as const, value: { zone: "AE", high_risk: true }, source: "fixture", asOf: "2026-12-09" };
     const o = run({ must_have: ["garage"], avoid_flood_zone: true }, [listing("nogarage", { lacks: ["garage"] }), listing("wet", { has: ["garage"], flood: wet })]);

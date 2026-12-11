@@ -20,6 +20,8 @@ describe("receipt", () => {
     beds_min: 2,
     baths_min: 1,
     sqft_min: 700,
+    year_built_min: 2000,
+    days_on_market_min: 60,
     property_types: ["apartment", "condo"],
     must_have: ["garage", "in_unit_laundry"],
     nice_to_have: ["pool"],
@@ -42,6 +44,8 @@ describe("receipt", () => {
       beds_min: "hard/applied",
       baths_min: "hard/applied",
       sqft_min: "hard/applied",
+      year_built_min: "hard/applied",
+      days_on_market_min: "hard/applied",
       property_types: "hard/applied",
       "must_have:garage": "hard/applied",
       "must_have:in_unit_laundry": "hard/applied",
@@ -58,6 +62,17 @@ describe("receipt", () => {
     // No field appears twice.
     const fields = criteria(full).map((c) => c.field);
     expect(new Set(fields).size).toBe(fields.length);
+  });
+
+  it("says on the receipt how year built and days on market were read", () => {
+    const c = criteria({ mode: "rent", place: "Zilker", year_built_min: 2000, days_on_market_min: 60 });
+    const year = c.find((x) => x.field === "year_built_min")!;
+    expect(year.ask).toBe("Built 2000 or later");
+    expect(year.note).toBe("Homes that don't list a year built stay in, marked not stated.");
+    const days = c.find((x) => x.field === "days_on_market_min")!;
+    expect(days.ask).toBe("Listed 60+ days");
+    // A long-sitting listing is not a stale one: the stale cut still applies on top.
+    expect(days.note).toBe("Days on the market, not freshness: a listing not seen in 14+ days is still hidden as stale.");
   });
 
   it("marks the buy monthly-cost cap as approximated and pets as unverified", () => {

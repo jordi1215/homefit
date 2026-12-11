@@ -92,6 +92,14 @@ describe("search_homes telemetry", () => {
     expect(lines[0]!.near_misses).toBeGreaterThan(0);
   });
 
+  it("names the year-built and days-on-market filters as their own categories, in schema order", async () => {
+    const { lines } = await callTools([
+      { name: "search_homes", arguments: { mode: "rent", place: "Zilker", beds_min: 2, year_built_min: 2000, days_on_market_min: 60 } },
+    ]);
+
+    expect(lines[0]!.filters).toEqual(["beds_min", "year_built_min", "days_on_market_min"]);
+  });
+
   it("counts a declined criterion, the fair-housing signal", async () => {
     const { lines } = await callTools([{ name: "search_homes", arguments: { mode: "rent", place: "Zilker", other_requests: ["a good Christian neighborhood"] } }]);
 

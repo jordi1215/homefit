@@ -21,6 +21,22 @@ export const searchInputShape = {
   beds_min: z.number().int().min(0).optional(),
   baths_min: z.number().min(0).optional(),
   sqft_min: z.number().int().positive().optional(),
+  year_built_min: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'Built in or after this year: 2000 for "built after 2000", 1990 for "nothing older than the 90s". Use it for "newer construction" or "no old houses" too, with a year you pick. Homes that do not list a year stay in, marked not stated.',
+    ),
+  days_on_market_min: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'Only homes listed at least this many days, e.g. 60 for "sitting 60+ days", "stale listings", "homes I could negotiate on": time on the market is a negotiation signal. A minimum only; for the freshest listings use sort: "newest" instead.',
+    ),
   property_types: z.array(propertyTypeSchema).optional(),
   must_have: z
     .array(tagSchema)
