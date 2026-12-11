@@ -8,7 +8,7 @@ A ChatGPT app (an MCP Apps server, the standard OpenAI Apps/Plugins build on) th
 
 ## For reviewers
 
-HomeFit is a ChatGPT app for finding a home to rent or buy in the US. You describe what you want in chat; ChatGPT calls the `search_homes` tool, and a widget shows the matching homes, a receipt of how each ask was handled, and follow-ups (cheaper, compare, tour checklist). All listings are synthetic demo data: 123 made-up homes in Austin, TX and the SF Peninsula, CA. None are real or available.
+HomeFit is a ChatGPT app for finding a home to rent or buy in the US. You describe what you want in chat; ChatGPT calls the `search_homes` tool, and a widget shows a price-pin map of the matching homes over their cards, a receipt of how each ask was handled, and follow-ups (cheaper, compare, tour checklist). All listings are synthetic demo data: 123 made-up homes in Austin, TX and the SF Peninsula, CA. None are real or available.
 
 **Live MCP server:** `https://homefit-theta.vercel.app/mcp` (Streamable HTTP, no auth).
 
@@ -100,13 +100,13 @@ This builds the widget, typechecks, then runs:
 |---|---|---|
 | Unit | `test/unit` | Filters and ranking, the receipt, relaxation, place resolution, the fair-housing lexicon (15 declined, 15 allowed), monthly cost to the cent, the 28-query bank from `notes/research/04-user-needs.md`, and checks that the committed data and widget match their generators. |
 | Integration | `test/integration` | Starts the HTTP server on a random port and calls every tool and the widget resource with the SDK's real MCP client. |
-| Widget | `test/widget` | Headless Chromium renders the widget in the harness's MCP Apps host. It checks the `ui/initialize` handshake, inline first render, six cards, receipt chips, watch-outs, demo label, detail through `tools/call`, `ui/update-model-context`, compare through `ui/message`, the fullscreen pin map, frame sizing, the `window.openai` fallback, and no console errors. `conversation.test.ts` plays a five-turn conversation (search, strict re-run, cheaper, compare, tour checklist) and checks that the criteria carry over. It writes the screenshots in `docs/screens/`. |
+| Widget | `test/widget` | Headless Chromium renders the widget in the harness's MCP Apps host. It checks the `ui/initialize` handshake, inline first render, six cards, receipt chips, watch-outs, demo label, detail through `tools/call`, `ui/update-model-context`, compare through `ui/message`, the inline and fullscreen pin maps (price labels, pin-to-card highlighting from pointer and keyboard, the commute anchor), frame sizing, the `window.openai` fallback, and no console errors. `conversation.test.ts` plays a five-turn conversation (search, strict re-run, cheaper, compare, tour checklist) and checks that the criteria carry over. It writes the screenshots in `docs/screens/`. |
 
 ## What's in it
 
 | Tool | Does | Widget |
 |---|---|---|
-| `search_homes` | Filters, ranks and explains. Returns the receipt, up to 10 cards (default 6), the count of stale listings hidden, and one suggested relaxation when fewer than 3 match. | Results view |
+| `search_homes` | Filters, ranks and explains. Returns the receipt, up to 10 cards (default 6), the count of stale listings hidden, and one suggested relaxation when fewer than 3 match. | Results view: a price-pin map over the cards |
 | `get_home` | One home: itemized monthly cost and every check with source and date. | Detail view |
 | `compare_homes` | 2 to 4 homes side by side, and what each gives up against the best. | Compare view |
 | `estimate_monthly_cost` | Principal and interest, tax, insurance, PMI and HOA, with assumptions. | Text only |
@@ -118,7 +118,7 @@ Layout:
 - `src/core`: search, receipt, ranking, places, fair-housing lexicon, monthly cost, input and output schemas.
 - `src/data`: the place gazetteer and the `ListingSource` seam. `data/demo-listings.json` is built by `npm run data:generate` (fixed seed).
 - `src/server`: the MCP server (`mcp.ts`), the stateless HTTP handler (`http.ts`) and the local server (`dev.ts`).
-- `src/widget/main.ts` and `src/widget/app.html`: the widget, on the ext-apps `App` client with `window.openai` as a legacy fallback. `npm run widget:build` bundles them with esbuild into `src/widget/html.ts`, which the server serves.
+- `src/widget/main.ts` and `src/widget/app.html`: the widget, on the ext-apps `App` client with `window.openai` as a legacy fallback. `npm run widget:build` bundles them with esbuild into `src/widget/html.ts`, which the server serves. `npm run widget:render -- '<search_homes args>'` renders the results view with no browser and checks the pin map's geometry, for environments where Playwright can't fetch Chromium.
 - `harness/`: the local MCP Apps host used by `npm run harness` and the widget tests.
 - `api/mcp.ts` and `vercel.json`: the Vercel Function entry; `/mcp` rewrites to it.
 
@@ -139,5 +139,6 @@ Deployed on Vercel Hobby (free tier): `https://homefit-theta.vercel.app/mcp`. Ad
 - Ran in ChatGPT (free plan) on Dec 10: search, chip tap, Show cheaper, compare, tour checklist and near misses all rendered and worked.
 - `preferredDisplayMode: "inline"` is set on the resource, but where ChatGPT reads it is unverified.
 - Commute times are estimates, not routing: straight-line distance times a road factor, a few km of city streets, then freeway speed. They land within about 5 minutes of typical drive times on the pairs in `test/unit/commute.test.ts`. Flood zones are demo values.
+- The pin map shows relative positions, not streets: it is drawn from each home's lat/lng as inline SVG, with no tiles, because the widget loads nothing over the network. The screenshots above predate the inline map and have not been regenerated.
 
 See [`docs/DESIGN.md`](docs/DESIGN.md) for the full design and what was cut on purpose, and [`CHANGELOG.md`](CHANGELOG.md) for what each pass built.

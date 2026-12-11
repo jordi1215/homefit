@@ -12,7 +12,7 @@
  */
 import { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { CompareOutput, DetailOutput, HomeCard, MatchChip, SearchInput, SearchOutput } from "../core/schemas.js";
+import type { CommuteAnchor, CompareOutput, DetailOutput, HomeCard, MatchChip, SearchInput, SearchOutput } from "../core/schemas.js";
 import { notStatedWatch, SQFT_NOT_STATED, type Tag } from "../types.js";
 
 type Output = SearchOutput | DetailOutput | CompareOutput;
@@ -255,6 +255,12 @@ function renderResults(o: SearchOutput): string {
     const hint = o.relaxation || o.nearby || misses.length ? "" : " Try a wider area or a higher budget.";
     h += '<div class="empty">No homes match all of that.' + hint + "</div>";
   }
+  // Inline the map leads, Zillow-style: a short strip of price pins over the
+  // cards. Fullscreen puts the tall one beside them instead. A result from a
+  // server older than `commute_anchors` just has no anchor on it.
+  const anchors = o.commute_anchors ?? [];
+  const mini = fs ? "" : mapSvg(o.homes, anchors, MINI_MAP);
+  if (mini) h += '<div class="map minimap" data-testid="minimap">' + mini + "</div>";
   h += '<div class="layout"><div class="cards" data-testid="cards">';
   for (const [i, home] of o.homes.entries()) {
     const picked = state.selected.includes(home.id);
@@ -274,7 +280,7 @@ function renderResults(o: SearchOutput): string {
       "</article>";
   }
   h += "</div>";
-  if (fs) h += '<div class="map" data-testid="map">' + mapSvg(o.homes) + "</div>";
+  if (fs) h += '<div class="map" data-testid="map">' + mapSvg(o.homes, anchors, FULL_MAP) + "</div>";
   h += "</div>";
   if (misses.length) h += nearMissSection(o);
   const next = followUps(o);
@@ -523,68 +529,159 @@ function followUps(o: SearchOutput): FollowUp[] {
   return out;
 }
 
-/** Tile-free pin map: relative positions only, so it needs no external domains. */
-function mapSvg(homes: HomeCard[]): string {
-  if (!homes.length) return "";
-  const W = 600, H = 420, pad = 40;
-  const lats = homes.map((x) => x.lat), lngs = homes.map((x) => x.lng);
-  const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-  const spanLat = Math.max(maxLat - minLat, 0.01), spanLng = Math.max(maxLng - minLng, 0.01);
+/* ---------- pin map ---------- */
+
+/**
+ * The box one pin map draws into. Both maps share the drawing code below: the
+ * short one sits above the cards inline, the tall one beside them in fullscreen.
+ */
+type MapSpec = {
+  /** viewBox size. */
+  w: number;
+  h: number;
+  /** Space kept clear at the sides and the bottom. */
+  pad: number;
+  /** Space kept clear at the top, for the caption. */
+  top: number;
+  caption: string;
+  /** Caption size in viewBox units, so it reads about the same in either box. */
+  captionSize: number;
+};
+
+const FULL_MAP: MapSpec = { w: 600, h: 420, pad: 40, top: 40, caption: "Pin map: relative positions only, no streets", captionSize: 11 };
+const MINI_MAP: MapSpec = { w: 600, h: 240, pad: 16, top: 28, caption: "Pin map: relative spots, no streets", captionSize: 15 };
+
+const PIN_H = 22;
+const PIN_GAP = 4;
+const pillWidth = (label: string) => 8 + label.length * 7;
+
+/**
+ * Where a pin's center may sit, so its label never leaves the box or covers the
+ * caption. The projection and the overlap pass both work in this rectangle, so
+ * a pin that nothing pushed is never clamped, and only a real move draws a
+ * leader line back to its spot.
+ */
+type PinBox = { left: number; right: number; top: number; bottom: number };
+
+function pinBox(spec: MapSpec, labels: string[]): PinBox {
+  const side = Math.max(spec.pad, Math.max(...labels.map(pillWidth)) / 2 + 2);
+  return { left: side, right: spec.w - side, top: spec.top + PIN_H / 2, bottom: spec.h - Math.max(spec.pad, PIN_H / 2 + 2) };
+}
+
+/** One label on the map: a home's price, or a commute anchor's name. */
+type Pin = {
+  /** The home this pin marks. Absent on a commute anchor, which has no card. */
+  home?: HomeCard;
+  label: string;
+  /** What a screen reader says for it. */
+  name: string;
+  /** The spot itself. The label may end up off it, to stay legible. */
+  sx: number;
+  sy: number;
+  w: number;
+  x: number;
+  y: number;
+};
+
+/** A span this small (about 1 km) opens out around its middle, so one home sits centered. */
+const MIN_SPAN = 0.01;
+
+/**
+ * Lat/lng to viewBox units. The points fill the box, so the scale is relative
+ * and no tiles, fonts or projection library are needed.
+ */
+function projector(points: { lat: number; lng: number }[], box: PinBox): (lat: number, lng: number) => { x: number; y: number } {
+  const range = (vs: number[]) => {
+    const mid = (Math.min(...vs) + Math.max(...vs)) / 2;
+    const half = Math.max((Math.max(...vs) - Math.min(...vs)) / 2, MIN_SPAN / 2);
+    return { min: mid - half, max: mid + half, span: half * 2 };
+  };
+  const lats = range(points.map((p) => p.lat));
+  const lngs = range(points.map((p) => p.lng));
+  return (lat, lng) => ({
+    x: box.left + ((lng - lngs.min) / lngs.span) * (box.right - box.left),
+    y: box.top + ((lats.max - lat) / lats.span) * (box.bottom - box.top),
+  });
+}
+
+/**
+ * One tile-free pin map, drawn from the homes' own lat/lng: no network, so the
+ * widget's empty CSP is enough. Each home gets a price pill that scrolls to its
+ * card; each commute anchor gets a dashed mark, so "25 min to Stanford" has
+ * somewhere to point. Empty when no home has coordinates.
+ */
+function mapSvg(homes: HomeCard[], anchors: CommuteAnchor[], spec: MapSpec): string {
+  const spots = homes.filter((h) => Number.isFinite(h.lat) && Number.isFinite(h.lng));
+  if (!spots.length) return "";
+  const box = pinBox(spec, [...anchors.map((a) => a.short), ...spots.map(shortPrice)]);
+  const at = projector([...spots, ...anchors], box);
+  // Anchors are placed first, so the price pills arrange themselves around them.
   const pins = placePins(
-    homes.map((home) => {
-      const label = shortPrice(home);
-      return {
-        home,
-        label,
-        w: 8 + label.length * 7,
-        x: pad + ((home.lng - minLng) / spanLng) * (W - 2 * pad),
-        y: pad + ((maxLat - home.lat) / spanLat) * (H - 2 * pad),
-      };
-    }),
-    W,
-    H,
+    [
+      ...anchors.map((a): Pin => {
+        const p = at(a.lat, a.lng);
+        return { label: a.short, name: a.name, w: pillWidth(a.short), sx: p.x, sy: p.y, x: p.x, y: p.y - PIN_H };
+      }),
+      ...spots.map((home): Pin => {
+        const label = shortPrice(home);
+        const p = at(home.lat, home.lng);
+        return { home, label, name: home.address + ", " + priceText(home), w: pillWidth(label), sx: p.x, sy: p.y, x: p.x, y: p.y };
+      }),
+    ],
+    box,
   );
-  let s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Map of results (positions only, no streets)">';
-  s += '<text x="12" y="20" font-size="11" fill="currentColor" opacity=".6">Pin map: relative positions only, no streets</text>';
-  // A pin moved off its spot keeps a dot and a line back to where the home is.
+  const names = anchors.map((a) => a.name);
+  let s =
+    '<svg viewBox="0 0 ' + spec.w + " " + spec.h + '" role="group" aria-label="' +
+    esc(
+      "Map of " + spots.length + " home" + (spots.length === 1 ? "" : "s") + " by price, relative positions only, no streets" +
+        (names.length ? ". Commute anchor" + (names.length === 1 ? ": " : "s: ") + names.join(", ") : ""),
+    ) +
+    '">';
+  s += '<text x="12" y="20" font-size="' + spec.captionSize + '" fill="currentColor" opacity=".6">' + esc(spec.caption) + "</text>";
+  // A label moved off its spot keeps a mark there and a line back to it. An
+  // anchor always shows its mark: the spot is the place, the label just names it.
   for (const p of pins) {
-    if (p.x !== p.x0 || p.y !== p.y0) {
-      s +=
-        '<line class="leader" x1="' + p.x0.toFixed(1) + '" y1="' + p.y0.toFixed(1) + '" x2="' + p.x.toFixed(1) + '" y2="' + p.y.toFixed(1) + '"></line>' +
-        '<circle class="leader" cx="' + p.x0.toFixed(1) + '" cy="' + p.y0.toFixed(1) + '" r="3"></circle>';
-    }
+    const sx = p.sx.toFixed(1), sy = p.sy.toFixed(1);
+    // Half a unit of float noise at the box's edge is not a move.
+    const moved = Math.abs(p.x - p.sx) > 0.5 || Math.abs(p.y - p.sy) > 0.5;
+    if (moved) s += '<line class="leader" x1="' + sx + '" y1="' + sy + '" x2="' + p.x.toFixed(1) + '" y2="' + p.y.toFixed(1) + '"></line>';
+    if (!p.home) s += '<circle class="spot" cx="' + sx + '" cy="' + sy + '" r="5"></circle>';
+    else if (moved) s += '<circle class="leader" cx="' + sx + '" cy="' + sy + '" r="3"></circle>';
   }
-  for (const { home, label, w, x, y } of pins) {
+  // render() calls raisePin afterwards, which paints the highlighted pin last.
+  for (const p of pins) {
     s +=
-      '<g class="pin' + (state.highlight === home.id ? " hl" : "") + '" data-pin="' + esc(home.id) + '" transform="translate(' + x.toFixed(1) + "," + y.toFixed(1) + ')">' +
-      '<rect x="' + -w / 2 + '" y="-11" width="' + w + '" height="22" rx="11"></rect>' +
-      '<text text-anchor="middle" y="4">' + esc(label) + "</text></g>";
+      (p.home
+        ? '<g class="pin' + (state.highlight === p.home.id ? " hl" : "") + '" data-pin="' + esc(p.home.id) + '" role="button" tabindex="0" aria-label="' + esc(p.name) + '"'
+        : '<g class="pin anchor" aria-hidden="true"') +
+      ' transform="translate(' + p.x.toFixed(1) + "," + p.y.toFixed(1) + ')">' +
+      '<rect x="' + -p.w / 2 + '" y="-11" width="' + p.w + '" height="22" rx="11"></rect>' +
+      '<text text-anchor="middle" y="4">' + esc(p.label) + "</text></g>";
   }
   return s + "</svg>";
 }
 
-const PIN_H = 22;
-const PIN_GAP = 4;
-
 /**
- * Moves pins whose labels would overlap. Each pin, in result order, keeps its
- * spot if it is free, otherwise takes the first free spot on rings of 8
- * directions around it. Same input, same layout, so it is deterministic.
+ * Moves pins whose labels would overlap. Each pin, in the order given, keeps
+ * its spot if it is free, otherwise takes the first free spot on rings of 8
+ * directions around it. Same input, same layout, so it is deterministic. In a
+ * box too small for every label the last ones can still land on each other;
+ * painting the highlighted one last keeps the one that matters readable.
  */
-function placePins<T extends { x: number; y: number; w: number }>(pins: T[], W: number, H: number): (T & { x0: number; y0: number })[] {
-  const placed: (T & { x0: number; y0: number })[] = [];
+function placePins<T extends { x: number; y: number; w: number }>(pins: T[], box: PinBox): T[] {
+  const placed: T[] = [];
   const hits = (x: number, y: number, w: number) =>
     placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 + PIN_GAP && Math.abs(q.y - y) < PIN_H + PIN_GAP);
-  const clampX = (x: number, w: number) => Math.min(Math.max(x, w / 2 + 2), W - w / 2 - 2);
-  const clampY = (y: number) => Math.min(Math.max(y, 30 + PIN_H / 2), H - PIN_H / 2 - 2);
+  const clampX = (x: number) => Math.min(Math.max(x, box.left), box.right);
+  const clampY = (y: number) => Math.min(Math.max(y, box.top), box.bottom);
   for (const p of pins) {
-    let x = clampX(p.x, p.w);
+    let x = clampX(p.x);
     let y = clampY(p.y);
     for (let ring = 1; hits(x, y, p.w) && ring <= 12; ring++) {
       for (let k = 0; k < 8; k++) {
         const a = (k * Math.PI) / 4 + Math.PI / 2; // start straight down, then around
-        const cx = clampX(p.x + Math.cos(a) * ring * (p.w / 2 + PIN_GAP), p.w);
+        const cx = clampX(p.x + Math.cos(a) * ring * (p.w / 2 + PIN_GAP));
         const cy = clampY(p.y + Math.sin(a) * ring * (PIN_H + PIN_GAP));
         if (!hits(cx, cy, p.w)) {
           x = cx;
@@ -593,7 +690,7 @@ function placePins<T extends { x: number; y: number; w: number }>(pins: T[], W: 
         }
       }
     }
-    placed.push({ ...p, x, y, x0: p.x, y0: p.y });
+    placed.push({ ...p, x, y });
   }
   return placed;
 }
@@ -725,6 +822,7 @@ function render(): void {
   if (state.busy) h = '<div class="sub" role="status">Loading…</div>' + h;
   if (state.error) h = '<div class="note" role="alert">' + esc(state.error) + "</div>" + h;
   root.innerHTML = h;
+  raisePin(state.highlight);
   document.body.dataset.bridge = bridge;
 }
 
@@ -736,6 +834,23 @@ function setHighlight(id: string | null): void {
   document.querySelectorAll("[data-card],[data-pin]").forEach((el) => {
     el.classList.toggle("hl", el.getAttribute("data-card") === id || el.getAttribute("data-pin") === id);
   });
+  raisePin(id);
+}
+
+/**
+ * Paints the highlighted pin last, so it stays readable where pins touch: SVG
+ * has no z-index. Skipped while the pin has focus, because moving a node can
+ * blur it.
+ */
+function raisePin(id: string | null): void {
+  const pin = id ? root.querySelector('[data-pin="' + id + '"]') : null;
+  if (pin && pin !== document.activeElement) pin.parentNode?.appendChild(pin);
+}
+
+/** A pin tap or Enter: highlight that home and bring its card into view. */
+function showPin(id: string): void {
+  setHighlight(id);
+  document.querySelector('[data-card="' + id + '"]')?.scrollIntoView?.({ block: "nearest" });
 }
 
 root.addEventListener("click", (e) => {
@@ -757,8 +872,7 @@ root.addEventListener("click", (e) => {
   }
   const pinId = t.getAttribute("data-pin");
   if (pinId) {
-    setHighlight(pinId);
-    document.querySelector('[data-card="' + pinId + '"]')?.scrollIntoView?.({ block: "nearest" });
+    showPin(pinId);
     return;
   }
   const mchip = t.getAttribute("data-mchip");
@@ -820,10 +934,22 @@ root.addEventListener("click", (e) => {
   }
 });
 
-root.addEventListener("mouseover", (e) => {
-  const t = (e.target as Element).closest("[data-card],[data-pin]");
-  if (t) setHighlight(t.getAttribute("data-card") ?? t.getAttribute("data-pin"));
+// A pin is an SVG group, so Enter and Space do not click it by themselves.
+root.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const pinId = (e.target as Element).closest?.("[data-pin]")?.getAttribute("data-pin");
+  if (!pinId) return;
+  e.preventDefault();
+  showPin(pinId);
 });
+
+// Pointing at a card or a pin, or tabbing into a card, lights up the other one.
+const hover = (e: Event) => {
+  const t = (e.target as Element).closest?.("[data-card],[data-pin]");
+  if (t) setHighlight(t.getAttribute("data-card") ?? t.getAttribute("data-pin"));
+};
+root.addEventListener("mouseover", hover);
+root.addEventListener("focusin", hover);
 
 /* ---------- boot ---------- */
 

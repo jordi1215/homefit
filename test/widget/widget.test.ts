@@ -74,10 +74,81 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     await expect(widget.locator("[data-card]").count()).resolves.toBe(6);
   });
 
-  it("opens inline: no map until fullscreen is requested", async () => {
+  it("opens inline with the short map above the cards, and the tall one only on request", async () => {
+    await expect(widget.locator("[data-testid=minimap]").count()).resolves.toBe(1);
     await expect(widget.locator("[data-testid=map]").count()).resolves.toBe(0);
     await expect(widget.locator("[data-act=fullscreen]").count()).resolves.toBe(1);
     expect((await hostCalls()).some((c) => c.type === "displayMode")).toBe(false);
+    // The map leads, Zillow-style: it sits above the first card.
+    const [map, cards] = [await widget.locator("[data-testid=minimap]").boundingBox(), await widget.locator("[data-testid=cards]").boundingBox()];
+    expect(map!.y + map!.height).toBeLessThanOrEqual(cards!.y);
+  });
+
+  it("puts one price pin per card on the inline map, named by address and price", async () => {
+    const pins = widget.locator("[data-testid=minimap] [data-pin]");
+    await expect(pins.count()).resolves.toBe(6);
+    // Same homes as the cards, in the same order.
+    const ids = await widget.locator("[data-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-card")));
+    await expect(pins.evaluateAll((els) => els.map((e) => e.getAttribute("data-pin")))).resolves.toEqual(ids);
+    for (const label of await pins.allTextContents()) expect(label).toMatch(/^\$\d+(\.\d+)?[kM]$/);
+    // "$2,300/mo" on the first card reads "$2.3k" on its pin.
+    await expect(pins.first().textContent()).resolves.toBe("$2.3k");
+    for (const [i, id] of ids.entries()) {
+      const price = await widget.locator(`[data-card="${id}"] .price`).textContent();
+      const address = (await widget.locator(`[data-card="${id}"] .facts`).nth(1).textContent())!.split(" · ")[0];
+      await expect(pins.nth(i).getAttribute("aria-label")).resolves.toBe(`${address}, ${price}`);
+      await expect(pins.nth(i).getAttribute("role")).resolves.toBe("button");
+    }
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("is 140-180 px of map at 400 px wide, and draws it with no network request", async () => {
+    const p = await openHost(400, 2);
+    const requests: string[] = [];
+    p.on("request", (r) => requests.push(r.url()));
+    const w = p.frameLocator("#widget");
+    const box = await w.locator("[data-testid=minimap]").boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(140);
+    expect(box!.height).toBeLessThanOrEqual(180);
+    await expect(w.locator("[data-testid=minimap] svg").count()).resolves.toBe(1);
+    // The widget's CSP lists no domains, so the map must be all inline SVG.
+    await expect(w.locator("[data-testid=minimap] image, [data-testid=minimap] [href]").count()).resolves.toBe(0);
+    expect(requests.filter((u) => /^https?:\/\//.test(u) && !u.startsWith(harness.url))).toEqual([]);
+    await p.screenshot({ path: new URL("results-inline-map-400.png", SCREENS).pathname, fullPage: true });
+    await p.close();
+  });
+
+  it("tapping an inline pin highlights its card and its own pin", async () => {
+    const id = await widget.locator("[data-testid=minimap] [data-pin]").nth(2).getAttribute("data-pin");
+    // By id, not by position: a highlighted pin is moved last in the SVG, so it is painted on top.
+    const pin = widget.locator(`[data-testid=minimap] [data-pin="${id}"]`);
+    await expect(widget.locator(`[data-card="${id}"]`).getAttribute("class")).resolves.not.toContain("hl");
+    await pin.click();
+    await expect(widget.locator(`[data-card="${id}"]`).getAttribute("class")).resolves.toContain("hl");
+    await expect(pin.getAttribute("class")).resolves.toContain("hl");
+    await expect(pin.evaluate((el) => el === el.parentElement!.lastElementChild)).resolves.toBe(true);
+    // One at a time: the other pins and cards stay plain.
+    await expect(widget.locator(".card.hl").count()).resolves.toBe(1);
+    await expect(widget.locator(".pin.hl").count()).resolves.toBe(1);
+    expect(await messages()).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("reaches an inline pin from the keyboard and highlights its card on Enter", async () => {
+    const pin = widget.locator("[data-testid=minimap] [data-pin]").first();
+    await expect(pin.getAttribute("tabindex")).resolves.toBe("0");
+    const id = await pin.getAttribute("data-pin");
+    await pin.focus();
+    await expect(pin.evaluate((el) => el === document.activeElement)).resolves.toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(widget.locator(`[data-card="${id}"]`).getAttribute("class")).resolves.toContain("hl");
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("highlights a home's pin when its card takes the pointer", async () => {
+    const id = await widget.locator("[data-card]").nth(3).getAttribute("data-card");
+    await widget.locator(`[data-card="${id}"]`).hover();
+    await expect(widget.locator(`[data-pin="${id}"]`).getAttribute("class")).resolves.toContain("hl");
   });
 
   it("shows six cards, the receipt chips, a watch-out and the demo label", async () => {
@@ -485,6 +556,8 @@ describe("near misses instead of a dead end", () => {
     await expect(section.locator("input[data-pick]").count()).resolves.toBe(0);
     await expect(w.locator(".mchip.miss").first().evaluate((el) => getComputedStyle(el).color)).resolves.not.toBe("rgb(26, 127, 55)");
     await expect(w.locator("[data-testid=relaxation]").innerText()).resolves.toBe("Dropping “3+ beds” and “25 min or less to Stanford University” adds 2 homes.");
+    // Nothing matched, so there is nothing to pin: no map above the near misses.
+    await expect(w.locator("[data-testid=minimap]").count()).resolves.toBe(0);
     expect(consoleErrors).toEqual([]);
     await p.close();
   });
@@ -569,6 +642,29 @@ describe("chip taps on a commute search", () => {
     await expect(w.locator("button.mtap .mchip.fact").count()).resolves.toBe(0);
     await chipButton(w, 0, "commute:UT Austin").click();
     await expect.poll(async () => (await messages(p)).map((m) => m.text)).toEqual(["Show homes in Austin, TX within 25 min of UT Austin, same criteria otherwise."]);
+    expect(consoleErrors).toEqual([]);
+    await p.close();
+  });
+
+  it("marks the commute anchor on the inline map, apart from the homes", async () => {
+    const p = await browser.newPage({ viewport: { width: 900, height: 900 } });
+    trackErrors(p);
+    await p.goto(commute.url);
+    const w = p.frameLocator("#widget");
+    await w.locator("[data-card]").first().waitFor();
+    const map = w.locator("[data-testid=minimap]");
+    const anchor = map.locator(".pin.anchor");
+    await expect(anchor.count()).resolves.toBe(1);
+    await expect(anchor.textContent()).resolves.toBe("UT Austin");
+    // The anchor is a place, not a listing: it marks its own spot, opens no card and takes no focus.
+    await expect(map.locator("circle.spot").count()).resolves.toBe(1);
+    await expect(anchor.getAttribute("data-pin")).resolves.toBeNull();
+    await expect(anchor.getAttribute("tabindex")).resolves.toBeNull();
+    await expect(map.locator("[data-pin]").count()).resolves.toBe(await w.locator("[data-card]").count());
+    await expect(map.locator("svg").getAttribute("aria-label")).resolves.toContain("Commute anchor: UT Austin");
+    // Its label looks different from a price pin's.
+    const fill = (l: typeof anchor) => l.locator("rect").evaluate((el) => getComputedStyle(el).fill);
+    expect(await fill(anchor)).not.toBe(await fill(map.locator("[data-pin]").first()));
     expect(consoleErrors).toEqual([]);
     await p.close();
   });

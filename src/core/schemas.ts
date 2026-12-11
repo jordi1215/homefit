@@ -121,6 +121,14 @@ export type NearMiss = z.infer<typeof nearMissSchema>;
 
 export const dataInfoSchema = z.object({ kind: z.enum(["demo", "rentcast"]), asOf: z.string(), label: z.string() });
 
+export const commuteAnchorSchema = z.object({
+  name: z.string().describe('The place a commute limit points to, as the gazetteer names it, e.g. "Stanford University".'),
+  short: z.string().describe('The same place, short enough for a map pin, e.g. "Stanford".'),
+  lat: z.number(),
+  lng: z.number(),
+});
+export type CommuteAnchor = z.infer<typeof commuteAnchorSchema>;
+
 export const searchOutputShape = {
   view: z.literal("results"),
   place_label: z.string(),
@@ -163,6 +171,9 @@ export const searchOutputShape = {
     })
     .optional()
     .describe("Only when fewer than 3 match: what each single change adds, so a suggestion never keeps the filters that block every home."),
+  commute_anchors: z
+    .array(commuteAnchorSchema)
+    .describe("Where each checked commute limit points, so the map can place it beside the homes. Empty when the search has no commute limit, or none that resolved."),
   data: dataInfoSchema,
   echo: searchInputSchema,
 };

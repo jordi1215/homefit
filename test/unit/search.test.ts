@@ -156,6 +156,20 @@ describe("hard filters", () => {
     expect(o.criteria.find((c) => c.field.startsWith("commute"))!.status).toBe("unverified");
   });
 
+  it("returns each checked commute anchor's place and coordinates, so the map can show it", () => {
+    const ut = ANCHORS.find((a) => a.name === "UT Austin")!;
+    const o = run({ place: "Austin, TX", commute: [{ to: "ut", max_minutes: 30 }] }, [listing("near")]);
+    expect(o.commute_anchors).toEqual([{ name: "UT Austin", short: "UT Austin", lat: ut.lat, lng: ut.lng }]);
+    // A short name is used where the full one is too long for a pin.
+    const stanford = run({ place: "Palo Alto", commute: [{ to: "Stanford", max_minutes: 25 }] }, [listing("pa", { city: "Palo Alto", neighborhood: "Palo Alto", zip: "94301" })]);
+    expect(stanford.commute_anchors[0]).toMatchObject({ name: "Stanford University", short: "Stanford" });
+  });
+
+  it("returns no commute anchor without a commute limit, or when the place is unknown", () => {
+    expect(run({}, [listing("a")]).commute_anchors).toEqual([]);
+    expect(run({ commute: [{ to: "my mom's house", max_minutes: 5 }] }, [listing("a")]).commute_anchors).toEqual([]);
+  });
+
   it("skips excluded ids", () => {
     expect(ids(run({ exclude_ids: ["a"] }, [listing("a"), listing("b")]))).toEqual(["b"]);
   });

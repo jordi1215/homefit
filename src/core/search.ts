@@ -601,6 +601,7 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
       nearby,
       near_misses,
       single_changes,
+      commute_anchors: p.anchors.map(({ anchor }) => ({ name: anchor.name, short: anchor.short ?? anchor.name, lat: anchor.lat, lng: anchor.lng })),
       data: { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : RENTCAST_LABEL },
       echo,
     },

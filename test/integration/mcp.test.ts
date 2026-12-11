@@ -149,6 +149,9 @@ describe("tools/call", () => {
     expect(Object.keys(schema.properties.near_misses!.items!.properties!)).toEqual(expect.arrayContaining(["id", "address", "price", "matched", "misses"]));
     expect(Object.keys(schema.properties.relaxation!.properties!)).toEqual(["drop", "field", "also", "adds", "args"]);
     expect(Object.keys(schema.properties.nearby!.properties!)).toEqual(["place", "label", "matches", "args"]);
+    // Where each commute limit points, so the widget's map can place it.
+    expect(schema.required).toContain("commute_anchors");
+    expect(Object.keys(schema.properties.commute_anchors!.items!.properties!)).toEqual(["name", "short", "lat", "lng"]);
 
     const query = { mode: "buy", place: "San Mateo", max_price: 1_600_000, beds_min: 3, commute: [{ to: "Stanford", max_minutes: 25 }] };
     const r = await client.callTool({ name: "search_homes", arguments: query });
@@ -160,6 +163,7 @@ describe("tools/call", () => {
       { field: "commute:Stanford", label: "~28 min to Stanford (limit 25)" },
     ]);
     expect(out.relaxation?.also?.field).toBe("commute:Stanford");
+    expect(out.commute_anchors).toEqual([{ name: "Stanford University", short: "Stanford", lat: 37.4275, lng: -122.1697 }]);
     const text = (r.content as { type: string; text: string }[])[0]!.text;
     expect(text).toContain("Not matches, closest:");
   });
