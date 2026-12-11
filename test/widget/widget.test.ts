@@ -478,7 +478,7 @@ describe("near misses instead of a dead end", () => {
     await expect(cards.count()).resolves.toBe(out.near_misses.length);
     await expect(cards.first().locator("[data-testid=miss-chips] .mchip").allInnerTexts()).resolves.toEqual([
       "✗ 2 bd (you asked 3+)",
-      "✗ ~50 min to Stanford (limit 25)",
+      "✗ ~28 min to Stanford (limit 25)",
     ]);
     // Not a match: dashed border, no Compare box, and miss chips styled apart from met chips.
     await expect(cards.first().evaluate((el) => getComputedStyle(el).borderTopStyle)).resolves.toBe("dashed");
@@ -492,7 +492,7 @@ describe("near misses instead of a dead end", () => {
   it("re-runs the search without both filters over tools/call when the two-filter drop is tapped", async () => {
     const out = sanMateo.toolResult.structuredContent as SearchOutput;
     const { p, w } = await open(sanMateo);
-    await expect(w.locator("[data-testid=follow-ups] button").allInnerTexts()).resolves.toEqual(["Drop 3+ beds and the Stanford limit"]);
+    await expect(w.locator("[data-testid=follow-ups] button").allInnerTexts()).resolves.toEqual(["Drop 3+ beds and the Stanford limit", "Search San Carlos (1 fits)"]);
     await w.locator("[data-kind=drop]").click();
     await expect.poll(async () => (await hostCalls(p)).filter((c) => c.type === "callTool")).toEqual([
       { type: "callTool", name: "search_homes", args: { mode: "buy", place: "San Mateo", max_price: 1_600_000 } },

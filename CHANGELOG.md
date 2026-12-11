@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- pass 12: realistic commute times.
+  - **Why.** Next in the handoff queue (9b). The San Mateo near misses said "~50 min to Stanford" for what is about a 26 min drive. The estimate timed every trip at 35 km/h, city-street speed, so anything past a few km came out about twice as long as the real drive. That also made every commute filter far stricter than the user asked.
+  - **Estimate.** `commuteMinutes` now takes straight-line distance times 1.3 for roads, the first 5 km at 30 km/h, the rest at 85 km/h, plus 3 min to get going. Checked against Uber's published average drive times for six city pairs (San Mateo, Burlingame, Mountain View and San Francisco to Stanford, Daly City to San Francisco, Round Rock to Austin); all land within 5 min. It is still an estimate and stays marked "approximated".
+  - **Effect.** San Mateo to Stanford now reads ~28 min. That search now finds a nearby match: San Carlos has a 3-bed under $1.6M within 25 min of Stanford, so ChatGPT can offer it. The summary line for a two-filter drop now says "Dropping any one filter adds no homes", since widening the area can still add one. Query bank #5 (house under $650K, 30 min to UT) goes from 3 to 6 matches, #27 (within an hour of downtown) from 6 to 7.
+  - **Tests.** New `test/unit/commute.test.ts` pins the six pairs and two sanity checks. Unit and integration: 185 pass, typecheck clean. Widget tests (Playwright) could not run in this cloud session because it can't download Chromium; their San Mateo expectations are updated to match and need a run where a browser is available. `docs/screens/near-misses-400.png` still shows the old ~50 min until the widget tests regenerate it.
+  - **Session.** Claude Code in a cloud session. `/pstack:poteto-mode` can only be started by the user typing it, so this pass followed its rules without loading it: one job, small verified diff.
+
 - pass 11: fixes from the first live ChatGPT run.
   - **Why.** Jordi ran HomeFit in ChatGPT (free plan) on Dec 10. Search, chip tap, Show cheaper, compare, tour checklist and near misses all worked. Five rough edges remained.
   - **Model context.** The widget posted `ui/update-model-context` before an in-widget re-run, so after the "yard: not stated" tap ChatGPT still quoted the old "9 matching, 6 displayed". Re-runs and compares now post once the result is back: the tool's text summary plus `{ total_matches, shown, criteria }` (or `{ compare }`). A failed call says it failed.

@@ -71,7 +71,7 @@ const BANK: Case[] = [
     from: "Denver (Anschutz)",
     input: { mode: "buy", place: "Austin, TX", max_price: 650_000, property_types: ["house"], commute: [{ to: "UT Austin", max_minutes: 30 }] },
     statuses: { "commute:UT Austin": "approximated" },
-    matches: 3,
+    matches: 6,
   },
   {
     n: 6,
@@ -240,7 +240,7 @@ const BANK: Case[] = [
     from: "Boulder",
     input: { mode: "buy", place: "Austin, TX", max_price: 1_000_000, must_have: ["no_hoa"], commute: [{ to: "Downtown Austin", max_minutes: 60 }], other_requests: ["mountain view", "at least an acre"] },
     statuses: { "must_have:no_hoa": "applied", "commute:Downtown Austin": "approximated", "other_requests:mountain view": "unsupported" },
-    matches: 6,
+    matches: 7,
   },
 ];
 

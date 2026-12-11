@@ -157,7 +157,7 @@ describe("tools/call", () => {
     expect(out.near_misses.map((h) => h.id)).toEqual(["sfp-buy-011", "sfp-buy-010"]);
     expect(out.near_misses[0]!.misses).toEqual([
       { field: "beds_min", label: "2 bd (you asked 3+)" },
-      { field: "commute:Stanford", label: "~50 min to Stanford (limit 25)" },
+      { field: "commute:Stanford", label: "~28 min to Stanford (limit 25)" },
     ]);
     expect(out.relaxation?.also?.field).toBe("commute:Stanford");
     const text = (r.content as { type: string; text: string }[])[0]!.text;

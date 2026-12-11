@@ -40,7 +40,7 @@ To see the widget without ChatGPT, run `npm run harness` and open `http://127.0.
    ![Compare](docs/screens/compare-900.png)
 3. "Tell me more about 4508 Gattis School Rd." Monthly cost and every check with its source.
    ![Detail](docs/screens/detail-900.png)
-4. "A 3-bed house to buy in San Mateo under $1.6M, within 25 minutes of Stanford." No exact matches, so it shows the closest homes, what each misses, and which filters to drop.
+4. "A 3-bed house to buy in San Mateo under $1.6M, within 25 minutes of Stanford." No exact matches, so it shows the closest homes, what each misses, which filters to drop, and that San Carlos next door has one that fits.
    ![Near misses](docs/screens/near-misses-400.png)
 
 ## Quick start
@@ -130,6 +130,6 @@ Deployed on Vercel Hobby (free tier): `https://homefit-theta.vercel.app/mcp`. Ad
 
 - Ran in ChatGPT (free plan) on Dec 10: search, chip tap, Show cheaper, compare, tour checklist and near misses all rendered and worked.
 - `preferredDisplayMode: "inline"` is set on the resource, but where ChatGPT reads it is unverified.
-- Commute times are straight-line distance times a road factor, not routing. Flood zones are demo values.
+- Commute times are estimates, not routing: straight-line distance times a road factor, a few km of city streets, then freeway speed. They land within about 5 minutes of typical drive times on the pairs in `test/unit/commute.test.ts`. Flood zones are demo values.
 
 See [`docs/DESIGN.md`](docs/DESIGN.md) for the full design and what was cut on purpose, and [`CHANGELOG.md`](CHANGELOG.md) for what each pass built.

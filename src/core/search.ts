@@ -8,9 +8,13 @@ import { knownSearchInput, unknownSearchKeys, type Criterion, type HomeCard, typ
 
 export const DEFAULT_LIMIT = 6;
 export const STALE_DAYS = 14;
-const ROAD_FACTOR = 1.35;
-const AVG_KMH = 35;
-const START_MIN = 4;
+// Calibrated against typical drive times between real city pairs (see test/unit/commute.test.ts):
+// roads run about 1.3x the straight line, the first few km are surface streets, the rest is freeway.
+const ROAD_FACTOR = 1.3;
+const START_MIN = 3;
+const LOCAL_KM = 5;
+const LOCAL_KMH = 30;
+const FREEWAY_KMH = 85;
 
 export const DEMO_LABEL = "Demo data, not for sale";
 
@@ -20,7 +24,8 @@ const priceLabel = (l: { mode: string; price: number }) => (l.mode === "rent" ? 
 /** Drive minutes from straight-line distance. Marked as an estimate everywhere it shows. */
 export function commuteMinutes(l: { lat: number; lng: number }, a: Anchor): number {
   const km = haversineKm(l.lat, l.lng, a.lat, a.lng) * ROAD_FACTOR;
-  return Math.round(START_MIN + (km / AVG_KMH) * 60);
+  const local = Math.min(km, LOCAL_KM);
+  return Math.round(START_MIN + (local / LOCAL_KMH) * 60 + ((km - local) / FREEWAY_KMH) * 60);
 }
 
 export function isStale(l: Listing, asOf: string): boolean {
@@ -708,7 +713,7 @@ export function searchSummary(o: SearchOutput): string {
   }
   if (o.relaxation) {
     const r = o.relaxation;
-    if (r.also) lines.push(`No single change adds a home. Dropping "${r.drop}" and "${r.also.drop}" together would add ${r.adds}.`);
+    if (r.also) lines.push(`Dropping any one filter adds no homes. Dropping "${r.drop}" and "${r.also.drop}" together would add ${r.adds}.`);
     else lines.push(`${r.field === STRICT ? "Allowing homes that don't say" : `Dropping "${r.drop}"`} would add ${r.adds}.`);
   }
   if (o.nearby) lines.push(`${o.nearby.label} has ${o.nearby.matches} that fit${o.nearby.matches === 1 ? "s" : ""} the same search.`);
