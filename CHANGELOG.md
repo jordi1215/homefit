@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- pass 27: ticking Compare says what to do next.
+  - **Why.** Jordi's wife tried the live app. She liked the comparison, but she ticked Compare on a card, expected something to happen, and didn't know what to do next: the only sign was the "Compare selected" button in the bar, often a long scroll below. She also asked for a school district check.
+  - **What.** The ticked card now says "Pick one more to compare", and from the second pick on, the card just ticked carries a "Compare these N" button. The bar says how many are picked, with a Clear button, and before any pick it says to tick 2 to 4 homes. After 4 picks the other boxes are disabled, since `compare_homes` takes at most 4; a fifth pick used to make the compare fail. School district boundaries are in the README's next steps, not built.
+  - **Checks.** `npm run typecheck` clean. Unit and integration: 334 of 334. Two new widget tests cover the hints, the inline button, the 4-pick cap and Clear; they need Chromium, so Jordi runs them. The same flow was driven in the built widget under jsdom here: the hints, the button, the cap, Clear and the `compare_homes` call all came out as the tests expect.
+
 - pass 26: every deploy says which one it is.
   - **Why.** Jordi asked for a version that changes on every deploy, so a host can't mistake a new deploy for the old one. The widget template was already named by a hash; the icon and the server version were not.
   - **What.** `initialize` reports `1.0.0+<commit>` on Vercel, from its `VERCEL_GIT_COMMIT_SHA`, and the package version elsewhere. The icon is advertised at `/icon.png?v=<hash of the PNG>`, so a changed icon is a new URL. `/health` names both, and `npm run verify:live` checks that they match what `initialize` says.

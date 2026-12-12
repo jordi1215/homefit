@@ -280,6 +280,7 @@ function renderResults(o: SearchOutput): string {
   const mini = fs ? "" : mapSvg(o.homes, anchors, MINI_MAP);
   if (mini) h += '<div class="map minimap" data-testid="minimap">' + mini + "</div>";
   h += '<div class="layout"><div class="cards" data-testid="cards">';
+  const full = state.selected.length >= MAX_COMPARE;
   for (const [i, home] of o.homes.entries()) {
     const picked = state.selected.includes(home.id);
     const watch = firstWatch(home);
@@ -294,7 +295,9 @@ function renderResults(o: SearchOutput): string {
       '<div class="meta">' + home.daysOnMarket + " days on market · seen " + esc(seen(home.lastSeenDate)) + " · " + esc(o.data.label) + "</div>" +
       "</div>" +
       '<div class="actions"><button data-view="' + esc(home.id) + '">View</button>' +
-      '<label><input type="checkbox" data-pick="' + esc(home.id) + '"' + (picked ? " checked" : "") + " /> Compare</label></div>" +
+      '<label><input type="checkbox" data-pick="' + esc(home.id) + '"' + (picked ? " checked" : full && !picked ? " disabled" : "") + " /> Compare</label>" +
+      pickNext(home.id) +
+      "</div>" +
       "</article>";
   }
   h += "</div>";
@@ -312,10 +315,37 @@ function renderResults(o: SearchOutput): string {
   h +=
     '<div class="bar">' +
     '<button class="primary" data-act="compare"' + (state.selected.length < 2 ? " disabled" : "") + ">Compare selected (" + state.selected.length + ")</button>" +
+    (state.selected.length ? '<button data-act="clear-picks">Clear</button>' : "") +
     '<button data-act="others">Show others</button>' +
     (fs ? "" : '<button data-act="fullscreen">Map view</button>') +
+    '<span class="pickhint" data-testid="bar-hint" role="status">' + esc(pickHint()) + "</span>" +
     "</div>";
   return h;
+}
+
+/** compare_homes takes 2 to 4 ids. */
+const MAX_COMPARE = 4;
+
+/** What ticking Compare does, said where the user is looking. */
+function pickHint(): string {
+  const n = state.selected.length;
+  if (n === 0) return "Tick Compare on 2 to " + MAX_COMPARE + " homes to see them side by side.";
+  if (n === 1) return "1 home picked. Pick one more to compare.";
+  if (n >= MAX_COMPARE) return n + " homes picked, the most at once.";
+  return n + " homes picked.";
+}
+
+/**
+ * Next to the box the user just ticked: what to do next. One more pick needed
+ * says so; two or more get the Compare button right there, since the bar can
+ * sit a long scroll below.
+ */
+function pickNext(id: string): string {
+  const last = state.selected.at(-1);
+  if (id !== last) return "";
+  const n = state.selected.length;
+  if (n === 1) return '<span class="pickhint" data-testid="pick-hint" role="status">Pick one more to compare</span>';
+  return '<button class="primary" data-act="compare" data-testid="pick-compare">Compare these ' + n + "</button>";
 }
 
 /**
@@ -995,6 +1025,10 @@ root.addEventListener("click", (e) => {
       if (r) compare(r, picked, "Compare " + picked.map((x) => x.address + " (" + x.id + ")").join(" and ") + ".");
       break;
     }
+    case "clear-picks":
+      state.selected = [];
+      render();
+      break;
     case "others":
       host.sendMessage("Show me other homes with the same criteria, excluding the ones already shown.");
       break;
