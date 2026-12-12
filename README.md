@@ -146,3 +146,7 @@ curl https://homefit-theta.vercel.app/health
 The server runs on Vercel Hobby, the free tier. Other deployment URLs sit behind Vercel Authentication, so use the one above.
 
 [`docs/DESIGN.md`](docs/DESIGN.md) is the full design. [`docs/DECISIONS.md`](docs/DECISIONS.md) says why each choice was made and what the research does not support, and [`CHANGELOG.md`](CHANGELOG.md) says what each pass built.
+
+## License
+
+All rights reserved. The code is public for review only; see [`LICENSE`](LICENSE).
