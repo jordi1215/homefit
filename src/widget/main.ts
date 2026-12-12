@@ -14,6 +14,7 @@ import { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { CommuteAnchor, CompareOutput, DetailOutput, HomeCard, MatchChip, SearchInput, SearchOutput } from "../core/schemas.js";
 import { notStatedWatch, SQFT_NOT_STATED, YEAR_BUILT_NOT_STATED, type Tag } from "../types.js";
+import { TILE_ATTRIBUTION, TILE_HOST } from "../core/map-tiles.js";
 
 type Output = SearchOutput | DetailOutput | CompareOutput;
 type DisplayMode = "inline" | "fullscreen" | "pip";
@@ -212,6 +213,11 @@ const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
 const priceText = (h: { mode: string; price: number }) => (h.mode === "rent" ? usd(h.price) + "/mo" : usd(h.price));
 const shortPrice = (h: HomeCard) =>
   h.mode === "rent" ? "$" + (h.price / 1000).toFixed(1) + "k" : h.price >= 1e6 ? "$" + (h.price / 1e6).toFixed(2) + "M" : "$" + Math.round(h.price / 1000) + "k";
+/** A card's facts line: beds, baths, size and, when the listing gives it, the year built. */
+const cardFacts = (h: HomeCard) => bedsText(h) + (h.yearBuilt ? " · built " + h.yearBuilt : "");
+/** No listing source here has photos, so the square says what the home is and that there is no photo, rather than look like one failed to load. */
+const photoTile = (h: HomeCard) =>
+  '<div class="tile" aria-hidden="true">' + esc(h.propertyType) + '<span class="nophoto">no photo</span></div><div>';
 const bedsText = (h: { beds: number; baths: number; sqft?: number }) =>
   (h.beds === 0 ? "Studio" : h.beds + " bd") + " · " + h.baths + " ba" + (h.sqft ? " · " + h.sqft.toLocaleString("en-US") + " sq ft" : "");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -279,9 +285,9 @@ function renderResults(o: SearchOutput): string {
     const watch = firstWatch(home);
     h +=
       '<article class="card' + (state.highlight === home.id ? " hl" : "") + '" data-card="' + esc(home.id) + '">' +
-      '<div class="tile" aria-hidden="true">' + esc(home.propertyType) + "</div><div>" +
+      photoTile(home) +
       '<div class="price">' + esc(priceText(home)) + "</div>" +
-      '<div class="facts">' + esc(bedsText(home)) + "</div>" +
+      '<div class="facts">' + esc(cardFacts(home)) + "</div>" +
       '<div class="facts">' + esc(home.address) + " · " + esc(home.neighborhood) + "</div>" +
       whyChips(o, home, i) +
       (watch ? '<div class="watch" data-testid="watch-out">' + esc(watch) + "</div>" : "") +
@@ -325,9 +331,9 @@ function nearMissSection(o: SearchOutput): string {
   for (const home of o.near_misses) {
     h +=
       '<article class="card near" data-near="' + esc(home.id) + '">' +
-      '<div class="tile" aria-hidden="true">' + esc(home.propertyType) + "</div><div>" +
+      photoTile(home) +
       '<div class="price">' + esc(priceText(home)) + "</div>" +
-      '<div class="facts">' + esc(bedsText(home)) + "</div>" +
+      '<div class="facts">' + esc(cardFacts(home)) + "</div>" +
       '<div class="facts">' + esc(home.address) + " · " + esc(home.neighborhood) + "</div>" +
       '<ul class="mchips" data-testid="miss-chips" aria-label="What it misses">' +
       home.misses.map((m) => '<li><span class="mchip miss" data-field="' + esc(m.field) + '">✗ ' + esc(m.label) + "</span></li>").join("") +
@@ -560,10 +566,13 @@ type MapSpec = {
   caption: string;
   /** Caption size in viewBox units, so it reads about the same in either box. */
   captionSize: number;
+  /** One street tile's side in viewBox units: about 256 screen px at the size the map is shown. */
+  tile: number;
 };
 
-const FULL_MAP: MapSpec = { w: 600, h: 420, pad: 40, top: 40, caption: "Pin map: relative positions only, no streets", captionSize: 11 };
-const MINI_MAP: MapSpec = { w: 600, h: 240, pad: 16, top: 28, caption: "Pin map: relative spots, no streets", captionSize: 15 };
+// The caption shows only when the street tiles could not load, so the map still says what it is.
+const FULL_MAP: MapSpec = { w: 600, h: 420, pad: 40, top: 40, caption: "Pin map: relative positions only, no streets", captionSize: 11, tile: 320 };
+const MINI_MAP: MapSpec = { w: 600, h: 240, pad: 16, top: 28, caption: "Pin map: relative spots, no streets", captionSize: 15, tile: 384 };
 
 const PIN_H = 22;
 const PIN_GAP = 4;
@@ -597,38 +606,74 @@ type Pin = {
   y: number;
 };
 
-/** A span this small (about 1 km) opens out around its middle, so one home sits centered. */
-const MIN_SPAN = 0.01;
+/** The closest zoom: about a city block across a 400 px map, so a lone home still shows its streets. */
+const MAX_ZOOM = 16;
+
+/** Web Mercator, as a fraction of the world's width: the projection street tiles are drawn in. */
+function mercator(lat: number, lng: number): { x: number; y: number } {
+  const r = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
+  return { x: (lng + 180) / 360, y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 };
+}
+
+/** Where the map looks: a whole zoom level, and the world position of the viewBox's top left corner. */
+type View = { z: number; ox: number; oy: number; at: (lat: number, lng: number) => { x: number; y: number } };
 
 /**
- * Lat/lng to viewBox units. The points fill the box, so the scale is relative
- * and no tiles, fonts or projection library are needed.
+ * The closest whole zoom at which every point fits the pin box, centered on
+ * them. A whole zoom keeps the street tiles sharp and lined up with the pins.
  */
-function projector(points: { lat: number; lng: number }[], box: PinBox): (lat: number, lng: number) => { x: number; y: number } {
-  const range = (vs: number[]) => {
-    const mid = (Math.min(...vs) + Math.max(...vs)) / 2;
-    const half = Math.max((Math.max(...vs) - Math.min(...vs)) / 2, MIN_SPAN / 2);
-    return { min: mid - half, max: mid + half, span: half * 2 };
+function mapView(points: { lat: number; lng: number }[], box: PinBox, tile: number): View {
+  const ms = points.map((p) => mercator(p.lat, p.lng));
+  const xs = ms.map((m) => m.x);
+  const ys = ms.map((m) => m.y);
+  const spanX = Math.max(...xs) - Math.min(...xs);
+  const spanY = Math.max(...ys) - Math.min(...ys);
+  let z = MAX_ZOOM;
+  while (z > 1 && (spanX * tile * 2 ** z > box.right - box.left || spanY * tile * 2 ** z > box.bottom - box.top)) z--;
+  const world = tile * 2 ** z;
+  const ox = ((Math.min(...xs) + Math.max(...xs)) / 2) * world - (box.left + box.right) / 2;
+  const oy = ((Math.min(...ys) + Math.max(...ys)) / 2) * world - (box.top + box.bottom) / 2;
+  return {
+    z,
+    ox,
+    oy,
+    at: (lat, lng) => {
+      const m = mercator(lat, lng);
+      return { x: m.x * world - ox, y: m.y * world - oy };
+    },
   };
-  const lats = range(points.map((p) => p.lat));
-  const lngs = range(points.map((p) => p.lng));
-  return (lat, lng) => ({
-    x: box.left + ((lng - lngs.min) / lngs.span) * (box.right - box.left),
-    y: box.top + ((lats.max - lat) / lats.span) * (box.bottom - box.top),
-  });
+}
+
+/** The street tiles that cover the viewBox, and only those: the tile policy bars fetching any the user is not looking at. */
+function streetTiles(v: View, spec: MapSpec): string {
+  const n = 2 ** v.z;
+  let s = '<g class="tiles" aria-hidden="true">';
+  for (let ty = Math.floor(v.oy / spec.tile); ty * spec.tile < v.oy + spec.h; ty++) {
+    if (ty < 0 || ty >= n) continue;
+    for (let tx = Math.floor(v.ox / spec.tile); tx * spec.tile < v.ox + spec.w; tx++) {
+      const wrapped = ((tx % n) + n) % n;
+      s +=
+        '<image class="maptile" href="' + TILE_HOST + "/" + v.z + "/" + wrapped + "/" + ty + '.png" x="' + (tx * spec.tile - v.ox).toFixed(1) +
+        '" y="' + (ty * spec.tile - v.oy).toFixed(1) + '" width="' + spec.tile + '" height="' + spec.tile + '"></image>';
+    }
+  }
+  return s + "</g>";
 }
 
 /**
- * One tile-free pin map, drawn from the homes' own lat/lng: no network, so the
- * widget's empty CSP is enough. Each home gets a price pill that scrolls to its
- * card; each commute anchor gets a dashed mark, so "25 min to Stanford" has
- * somewhere to point. Empty when no home has coordinates.
+ * One pin map, drawn from the homes' own lat/lng over OpenStreetMap street
+ * tiles, with the credit the tiles' policy asks for. Each home gets a price
+ * pill that scrolls to its card; each commute anchor gets a dashed mark, so
+ * "25 min to Stanford" has somewhere to point. If a tile fails to load, the
+ * widget hides the tiles and the map reads as a plain pin map, captioned so.
+ * Empty when no home has coordinates.
  */
 function mapSvg(homes: HomeCard[], anchors: CommuteAnchor[], spec: MapSpec): string {
   const spots = homes.filter((h) => Number.isFinite(h.lat) && Number.isFinite(h.lng));
   if (!spots.length) return "";
   const box = pinBox(spec, [...anchors.map((a) => a.short), ...spots.map(shortPrice)]);
-  const at = projector([...spots, ...anchors], box);
+  const view = mapView([...spots, ...anchors], box, spec.tile);
+  const at = view.at;
   // Anchors are placed first, so the price pills arrange themselves around them.
   const pins = placePins(
     [
@@ -648,11 +693,12 @@ function mapSvg(homes: HomeCard[], anchors: CommuteAnchor[], spec: MapSpec): str
   let s =
     '<svg viewBox="0 0 ' + spec.w + " " + spec.h + '" role="group" aria-label="' +
     esc(
-      "Map of " + spots.length + " home" + (spots.length === 1 ? "" : "s") + " by price, relative positions only, no streets" +
+      "Map of " + spots.length + " home" + (spots.length === 1 ? "" : "s") + " by price, over an OpenStreetMap street map" +
         (names.length ? ". Commute anchor" + (names.length === 1 ? ": " : "s: ") + names.join(", ") : ""),
     ) +
     '">';
-  s += '<text x="12" y="20" font-size="' + spec.captionSize + '" fill="currentColor" opacity=".6">' + esc(spec.caption) + "</text>";
+  s += streetTiles(view, spec);
+  s += '<text class="nostreets" x="12" y="20" font-size="' + spec.captionSize + '" fill="currentColor" opacity=".6">' + esc(spec.caption) + "</text>";
   // A label moved off its spot keeps a mark there and a line back to it. An
   // anchor always shows its mark: the spot is the place, the label just names it.
   for (const p of pins) {
@@ -673,7 +719,7 @@ function mapSvg(homes: HomeCard[], anchors: CommuteAnchor[], spec: MapSpec): str
       '<rect x="' + -p.w / 2 + '" y="-11" width="' + p.w + '" height="22" rx="11"></rect>' +
       '<text text-anchor="middle" y="4">' + esc(p.label) + "</text></g>";
   }
-  return s + "</svg>";
+  return s + '</svg><div class="attrib">' + esc(TILE_ATTRIBUTION) + "</div>";
 }
 
 /**
@@ -842,6 +888,10 @@ function render(): void {
   if (state.busy) h = '<div class="sub" role="status">Loading…</div>' + h;
   if (state.error) h = '<div class="note" role="alert" data-testid="error">' + esc(state.error) + "</div>" + h;
   root.innerHTML = h;
+  // A street tile that does not load (blocked, offline, refused) turns that map back into the plain pin map.
+  root.querySelectorAll("image.maptile").forEach((img) =>
+    img.addEventListener("error", () => img.closest(".map")?.classList.add("notiles"), { once: true }),
+  );
   raisePin(state.highlight);
   document.body.dataset.bridge = bridge;
 }

@@ -17,6 +17,7 @@ import type { CompareOutput, SearchInput } from "../core/schemas.js";
 import { searchHomes, searchSummary } from "../core/search.js";
 import { errorResult, idFields, logged, searchArgFields, searchResultFields, stdoutSink, type LogSink } from "./telemetry.js";
 import { WIDGET_HTML } from "../widget/html.js";
+import { TILE_HOST } from "../core/map-tiles.js";
 
 export const WIDGET_URI = "ui://homefit/app.html";
 /** Served by api/icon.ts on the public deployment. */
@@ -38,12 +39,13 @@ const widgetMeta = (invoking: string, invoked: string) => ({
 });
 
 /**
- * Resource metadata. No external domains: the map is a tile-free SVG.
+ * Resource metadata. The one outside domain is the street-tile host under the
+ * pin map, as an image source; the widget makes no other request.
  * preferredDisplayMode asks hosts to open results inline; it is not in the
  * ext-apps 1.7.5 spec types, so hosts that don't know it ignore it.
  */
 export const WIDGET_RESOURCE_UI_META = {
-  csp: { connectDomains: [], resourceDomains: [] },
+  csp: { connectDomains: [], resourceDomains: [TILE_HOST] },
   prefersBorder: true,
   preferredDisplayMode: "inline",
 };
@@ -114,7 +116,7 @@ export function createServer(source: ListingSource = defaultSource, log: LogSink
         "Ask at most one question first, and only if rent vs buy or the place is missing.",
         source.kind === "demo"
           ? "Covers Austin TX and the SF Peninsula with DEMO DATA (synthetic listings). Say so when you present results."
-          : `Covers Austin TX and the SF Peninsula with real listings from a snapshot taken ${longDate(source.asOf)}. Say they are as of that date, not live, so price and availability need checking with the listing.`,
+          : `Covers Austin TX, the SF Peninsula and the South Bay (Cupertino, Sunnyvale, San Jose) with real listings from a snapshot taken ${longDate(source.asOf)}. Say they are as of that date, not live, so price and availability need checking with the listing.`,
         "After it returns, reply in about two sentences: what was applied, what could not be checked, and the suggested relaxation if any. The widget shows the cards, so do not list them.",
       ].join(" "),
       inputSchema: searchToolInputSchema,

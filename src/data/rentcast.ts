@@ -1,4 +1,4 @@
-import { NEIGHBORHOODS, haversineKm } from "./places.js";
+import { NEIGHBORHOODS, haversineKm, metroFor } from "./places.js";
 import type { Listing, MetroId, Mode, PropertyType } from "../types.js";
 
 /**
@@ -70,15 +70,16 @@ export function toListing(r: RentCastListing, opts: { mode: Mode; metro: MetroId
   if (!propertyType || lat === undefined || lng === undefined || !price || beds === undefined || baths === undefined) return undefined;
   if (!r.city || !r.state || !r.zipCode || !r.lastSeenDate) return undefined;
 
+  const metro = metroFor(r.city, opts.metro);
   const listing: Listing = {
     id: `rc:${r.id}`,
     mode: opts.mode,
     address: r.addressLine1 ? [r.addressLine1, r.addressLine2].filter(Boolean).join(" ") : (r.formattedAddress ?? r.id),
-    neighborhood: neighborhoodFor(lat, lng, opts.metro, r.city),
+    neighborhood: neighborhoodFor(lat, lng, metro, r.city),
     city: r.city,
     state: r.state,
     zip: r.zipCode,
-    metro: opts.metro,
+    metro,
     lat,
     lng,
     price,

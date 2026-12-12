@@ -179,6 +179,7 @@ export function generate(): Listing[] {
   const listings: Listing[] = [];
   const seq = { "atx-rent": 0, "atx-buy": 0, "sfp-rent": 0, "sfp-buy": 0 } as Record<string, number>;
   NEIGHBORHOODS.forEach((hood, i) => {
+    if (hood.metro === "south_bay") return; // Real listings only.
     // 120 total: 6 per neighborhood for the first 10 of each metro's list order, 5 after.
     const count = i % 11 < 5 ? 6 : 5;
     for (let k = 0; k < count; k++) {

@@ -128,7 +128,7 @@ describe("resources", () => {
     expect(c.text).not.toMatch(/url\(\s*["']?(https?:)?\/\//i);
     expect(c.text).not.toMatch(/@import/i);
     expect(c._meta?.ui).toEqual({
-      csp: { connectDomains: [], resourceDomains: [] },
+      csp: { connectDomains: [], resourceDomains: ["https://tile.openstreetmap.org"] },
       prefersBorder: true,
       preferredDisplayMode: "inline",
     });
@@ -207,7 +207,7 @@ describe("tools/call", () => {
     const text = (r.content as { text: string }[])[0]!.text;
     // What went wrong, where it does work, and what to try instead.
     expect(text).toMatch(/outside the areas this app covers/);
-    expect(text).toMatch(/Austin, TX and SF Peninsula, CA/);
+    expect(text).toMatch(/Austin, TX; SF Peninsula, CA; South Bay, CA/);
     expect(text).toMatch(/Try a city, neighborhood or ZIP/);
     expect(r.structuredContent).toBeUndefined();
   });

@@ -2,10 +2,11 @@
  * One-time RentCast snapshot for homefit. Run it on your own machine, never on Vercel.
  *
  *   RENTCAST_API_KEY=... npx tsx scripts/fetch-rentcast.ts --dry-run   # print the plan, no calls
- *   RENTCAST_API_KEY=... npx tsx scripts/fetch-rentcast.ts             # 4 calls
+ *   RENTCAST_API_KEY=... npx tsx scripts/fetch-rentcast.ts             # only the calls not yet saved
  *   npx tsx scripts/fetch-rentcast.ts --from-raw                       # no key, no calls
  *
- * --from-raw rebuilds the snapshot from the responses already in data/raw/, so a
+ * A call whose response is already in data/raw/ is not made again, so adding
+ * an area costs only that area's calls. --from-raw rebuilds the snapshot from the responses already in data/raw/, so a
  * change to how listings are read (a field kept, a duplicate dropped) costs no call.
  *
  * - The key comes only from the RENTCAST_API_KEY environment variable.
@@ -32,19 +33,34 @@ export interface Query {
   metro: MetroId;
   mode: Mode;
   url: string;
+  /** Where its response is saved in data/raw/, without the extension. */
+  name: string;
 }
 
-/** Two metros times sale and rent: four calls. A radius around one center covers each metro. */
+/**
+ * Seven calls: sale and rent in three areas, plus one more sale call on the
+ * Peninsula. A radius around one center covers each area.
+ *
+ * - The South Bay pair centers on Cupertino.
+ * - The first Peninsula sale call, 20 miles around San Carlos, came back filled
+ *   with East Bay homes (Oakland alone 172 of them) and no sale in San Mateo,
+ *   Redwood City or Burlingame. The extra one asks 10 miles around Redwood City,
+ *   which stays west of the bay.
+ *
+ * Where radii overlap, `metroFor` files each listing by city and `assemble` keeps one copy.
+ */
 export function plan(): Query[] {
-  const centers: { metro: MetroId; lat: number; lng: number; radiusMi: number }[] = [
+  const centers: { name?: string; metro: MetroId; lat: number; lng: number; radiusMi: number; modes?: Mode[] }[] = [
     { metro: "austin", lat: 30.3, lng: -97.72, radiusMi: 20 },
     { metro: "sf_peninsula", lat: 37.53, lng: -122.27, radiusMi: 20 },
+    { metro: "south_bay", lat: 37.323, lng: -122.032, radiusMi: 10 },
+    { name: "sf_peninsula-core", metro: "sf_peninsula", lat: 37.485, lng: -122.236, radiusMi: 10, modes: ["buy"] },
   ];
-  return centers.flatMap(({ metro, lat, lng, radiusMi }) =>
-    (["buy", "rent"] as const).map((mode) => {
+  return centers.flatMap(({ name, metro, lat, lng, radiusMi, modes = ["buy", "rent"] }) =>
+    modes.map((mode) => {
       const path = mode === "buy" ? "listings/sale" : "listings/rental/long-term";
       const q = new URLSearchParams({ latitude: String(lat), longitude: String(lng), radius: String(radiusMi), status: "Active", limit: "500" });
-      return { metro, mode, url: `${BASE}/${path}?${q}` };
+      return { metro, mode, url: `${BASE}/${path}?${q}`, name: `${name ?? metro}-${mode}` };
     }),
   );
 }
@@ -70,28 +86,57 @@ export interface RunOptions {
 
 export async function run(o: RunOptions): Promise<ListingSnapshot | undefined> {
   const queries = plan();
+  const saved = queries.filter((q) => existsSync(rawFile(o.rawDir, q)));
+  const missing = queries.filter((q) => !saved.includes(q));
   if (o.dryRun) {
-    for (const q of queries) o.log(`would call: ${q.url}`);
+    for (const q of saved) o.log(`already saved, no call: ${q.mode} ${q.metro}`);
+    for (const q of missing) o.log(`would call: ${q.url}`);
     return undefined;
   }
+  if (!missing.length) throw new Error("Every response is already in data/raw/. Run with --from-raw to rebuild; nothing to call.");
   if (!o.apiKey) throw new Error("Set RENTCAST_API_KEY in the environment. The key is never read from a file in the repo.");
-  if (queries.length > HARD_CAP) throw new Error("The plan has more calls than the cap allows.");
+  if (missing.length > HARD_CAP) throw new Error("The plan has more calls than the cap allows.");
 
   mkdirSync(o.rawDir, { recursive: true });
-  const listings: Listing[] = [];
-  for (const q of queries) {
+  for (const q of missing) {
     const n = reserveCall(o.usageFile);
     o.log(`call ${n} of ${HARD_CAP}: ${q.mode} ${q.metro}`);
     const res = await o.fetch(q.url, { headers: { "X-Api-Key": o.apiKey, accept: "application/json" } });
     if (!res.ok) throw new Error(`RentCast answered ${res.status} for ${q.mode} ${q.metro}. Stopping; no retry.`);
     const body = (await res.json()) as RentCastListing[];
-    writeFileSync(`${o.rawDir}/${q.metro}-${q.mode}.json`, JSON.stringify(body));
-    const mapped = body.map((r) => toListing(r, { mode: q.mode, metro: q.metro, asOf: o.asOf })).filter((l): l is Listing => !!l);
-    o.log(`  ${body.length} listings, ${mapped.length} kept`);
-    listings.push(...mapped);
+    writeFileSync(rawFile(o.rawDir, q), JSON.stringify(body));
   }
+  for (const q of saved) o.log(`reused saved response: ${q.mode} ${q.metro}`);
 
-  return write(o, listings);
+  // Saved responses are older than today's, so the snapshot keeps the oldest fetch date.
+  const before = saved.length && existsSync(o.snapshotFile) ? (JSON.parse(readFileSync(o.snapshotFile, "utf8")) as ListingSnapshot).asOf : undefined;
+  const asOf = before && before < o.asOf ? before : o.asOf;
+  return write({ ...o, asOf }, assemble(o.rawDir, asOf, o.log));
+}
+
+function rawFile(rawDir: string, q: Query): string {
+  return `${rawDir}/${q.name}.json`;
+}
+
+/**
+ * Every saved response as listings, each home once: the Peninsula and South Bay
+ * radii overlap, and the first fetch to find a listing keeps it.
+ */
+export function assemble(rawDir: string, asOf: string, log: (line: string) => void): Listing[] {
+  const seen = new Set<string>();
+  const listings: Listing[] = [];
+  for (const q of plan()) {
+    const file = rawFile(rawDir, q);
+    if (!existsSync(file)) throw new Error(`Missing ${file}. Building the snapshot needs every raw response; run the fetch for the missing ones.`);
+    const body = JSON.parse(readFileSync(file, "utf8")) as RentCastListing[];
+    const mapped = body.map((r) => toListing(r, { mode: q.mode, metro: q.metro, asOf })).filter((l): l is Listing => !!l);
+    // RentCast ids are addresses, so a home listed for sale and for rent shares one: key on both.
+    const fresh = mapped.filter((l) => !seen.has(`${l.mode}|${l.id}`));
+    for (const l of fresh) seen.add(`${l.mode}|${l.id}`);
+    log(`${q.name}: ${body.length} listings, ${mapped.length} kept, ${mapped.length - fresh.length} already found by an earlier call`);
+    listings.push(...fresh);
+  }
+  return listings;
 }
 
 function write(o: Pick<RunOptions, "snapshotFile" | "asOf" | "log">, listings: Listing[]): ListingSnapshot {
@@ -114,16 +159,7 @@ function write(o: Pick<RunOptions, "snapshotFile" | "asOf" | "log">, listings: L
 export function rebuild(o: Pick<RunOptions, "rawDir" | "snapshotFile" | "log">): ListingSnapshot {
   if (!existsSync(o.snapshotFile)) throw new Error(`No ${o.snapshotFile} to take the fetch date from.`);
   const { asOf } = JSON.parse(readFileSync(o.snapshotFile, "utf8")) as ListingSnapshot;
-  const listings: Listing[] = [];
-  for (const q of plan()) {
-    const file = `${o.rawDir}/${q.metro}-${q.mode}.json`;
-    if (!existsSync(file)) throw new Error(`Missing ${file}. Rebuilding needs every raw response from the last fetch.`);
-    const body = JSON.parse(readFileSync(file, "utf8")) as RentCastListing[];
-    const mapped = body.map((r) => toListing(r, { mode: q.mode, metro: q.metro, asOf })).filter((l): l is Listing => !!l);
-    o.log(`${q.mode} ${q.metro}: ${body.length} listings, ${mapped.length} kept`);
-    listings.push(...mapped);
-  }
-  return write({ ...o, asOf }, listings);
+  return write({ ...o, asOf }, assemble(o.rawDir, asOf, o.log));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1] && process.argv.includes("--from-raw")) {

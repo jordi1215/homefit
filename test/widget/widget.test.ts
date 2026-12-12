@@ -11,6 +11,8 @@ import { chromium, type Browser, type FrameLocator, type Page } from "playwright
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { compareOutputSchema, searchOutputSchema, type SearchOutput } from "../../src/core/schemas.js";
 import { startHarness, type Harness } from "../../harness/server.js";
+import { TILE_HOST } from "../../src/core/map-tiles.js";
+import { stubTiles, withStubTiles } from "./tiles.js";
 
 type HostCall = {
   type: string;
@@ -54,7 +56,7 @@ async function openHost(width = 900, scale = 1): Promise<Page> {
 beforeAll(async () => {
   mkdirSync(SCREENS, { recursive: true });
   harness = await startHarness();
-  browser = await chromium.launch();
+  browser = withStubTiles(await chromium.launch());
 });
 
 afterAll(async () => {
@@ -102,19 +104,45 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  it("is 140-180 px of map at 400 px wide, and draws it with no network request", async () => {
-    const p = await openHost(400, 2);
+  it("is 140-180 px of map at 400 px wide, over street tiles from the one declared host, credited", async () => {
     const requests: string[] = [];
+    const p = await browser.newPage({ viewport: { width: 400, height: 900 }, deviceScaleFactor: 2 });
     p.on("request", (r) => requests.push(r.url()));
+    trackErrors(p);
+    await p.goto(harness.url);
     const w = p.frameLocator("#widget");
+    await w.locator("[data-card]").first().waitFor();
     const box = await w.locator("[data-testid=minimap]").boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(140);
     expect(box!.height).toBeLessThanOrEqual(180);
     await expect(w.locator("[data-testid=minimap] svg").count()).resolves.toBe(1);
-    // The widget's CSP lists no domains, so the map must be all inline SVG.
-    await expect(w.locator("[data-testid=minimap] image, [data-testid=minimap] [href]").count()).resolves.toBe(0);
-    expect(requests.filter((u) => /^https?:\/\//.test(u) && !u.startsWith(harness.url))).toEqual([]);
+    // Tiles are the only outside images, all from the host the widget's CSP declares.
+    const tiles = await w.locator("[data-testid=minimap] image.maptile").evaluateAll((els) => els.map((e) => e.getAttribute("href")!));
+    expect(tiles.length).toBeGreaterThan(0);
+    for (const href of tiles) expect(href).toMatch(new RegExp(`^${TILE_HOST}/\\d+/\\d+/\\d+\\.png$`));
+    expect(requests.filter((u) => /^https?:\/\//.test(u) && !u.startsWith(harness.url) && !u.startsWith(`${TILE_HOST}/`))).toEqual([]);
+    // OpenStreetMap's tile policy: the credit is shown on the map, not hidden.
+    await expect(w.locator("[data-testid=minimap] .attrib").innerText()).resolves.toBe("© OpenStreetMap contributors");
+    await expect(w.locator("[data-testid=minimap] .attrib").isVisible()).resolves.toBe(true);
+    await expect(w.locator("[data-testid=minimap] .nostreets").isVisible()).resolves.toBe(false);
+    expect(consoleErrors).toEqual([]);
     await p.screenshot({ path: new URL("results-inline-map-400.png", SCREENS).pathname, fullPage: true });
+    await p.close();
+  });
+
+  it("falls back to the plain pin map, with every pin, when street tiles can't load", async () => {
+    const p = await browser.newPage({ viewport: { width: 900, height: 900 } });
+    await p.unrouteAll();
+    await stubTiles(p, true);
+    await p.goto(harness.url);
+    const w = p.frameLocator("#widget");
+    await w.locator("[data-card]").first().waitFor();
+    const map = w.locator("[data-testid=minimap]");
+    await expect.poll(() => map.getAttribute("class")).toContain("notiles");
+    await expect(map.locator(".tiles").isVisible()).resolves.toBe(false);
+    await expect(map.locator(".attrib").isVisible()).resolves.toBe(false);
+    await expect(map.locator(".nostreets").isVisible()).resolves.toBe(true);
+    await expect(map.locator("[data-pin]").count()).resolves.toBe(await w.locator("[data-card]").count());
     await p.close();
   });
 
@@ -497,7 +525,7 @@ describe("an error as the first result", () => {
     await p.goto(failed.url);
     const w = p.frameLocator("#widget");
     await w.locator("[data-testid=error]").waitFor();
-    await expect(w.locator("[data-testid=error]").innerText()).resolves.toMatch(/Covered areas: Austin, TX and SF Peninsula, CA/);
+    await expect(w.locator("[data-testid=error]").innerText()).resolves.toMatch(/Covered areas: Austin, TX; SF Peninsula, CA; South Bay, CA/);
     await expect(w.locator(".empty").count()).resolves.toBe(0);
     await expect(w.locator("[data-card]").count()).resolves.toBe(0);
     expect(consoleErrors).toEqual([]);

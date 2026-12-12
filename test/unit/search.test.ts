@@ -267,7 +267,7 @@ describe("place", () => {
   it("returns an error naming the covered metros for an unknown place", () => {
     const r = searchHomes({ mode: "rent", place: "Baltimore County, MD" }, sourceOf([listing("a")]));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/Austin, TX and SF Peninsula, CA/);
+    if (!r.ok) expect(r.message).toMatch(/Austin, TX; SF Peninsula, CA; South Bay, CA/);
   });
 
   it("is deterministic", () => {
