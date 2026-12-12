@@ -94,4 +94,5 @@ export function loadSource(snapshot: URL = RENTCAST_SNAPSHOT): ListingSource {
   return new DemoListingSource();
 }
 
-export const defaultSource: ListingSource = loadSource();
+/** HOMEFIT_DATA=demo pins the demo listings, so tests and their screenshots stay the same once a snapshot is committed. */
+export const defaultSource: ListingSource = process.env.HOMEFIT_DATA === "demo" ? new DemoListingSource() : loadSource();
