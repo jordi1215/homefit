@@ -19,10 +19,10 @@ import { errorResult, idFields, logged, searchArgFields, searchResultFields, std
 import { WIDGET_HTML } from "../widget/html.js";
 import { TILE_HOST } from "../core/map-tiles.js";
 import { WIDGET_URI } from "../widget/version.js";
+import { ICON_URL, SERVER_VERSION } from "./build-info.js";
 
 export { WIDGET_URI };
-/** Served by api/icon.ts on the public deployment. */
-export const ICON_URL = "https://homefit-theta.vercel.app/icon.png";
+export { ICON_URL };
 /** MCP Apps resource type: text/html;profile=mcp-app. */
 export const WIDGET_MIME = RESOURCE_MIME_TYPE;
 
@@ -89,7 +89,7 @@ export function createServer(source: ListingSource = defaultSource, log: LogSink
   const server = new McpServer({
     name: "homefit",
     title: "HomeFit",
-    version: "1.0.0",
+    version: SERVER_VERSION,
     icons: [{ src: ICON_URL, mimeType: "image/png", sizes: ["128x128"] }],
   });
 

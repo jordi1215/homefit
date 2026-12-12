@@ -12,6 +12,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { compareOutputSchema, detailOutputSchema, searchOutputSchema } from "../../src/core/schemas.js";
 import { defaultSource, type ListingSource } from "../../src/data/source.js";
 import { createServer, WIDGET_URI } from "../../src/server/mcp.js";
+import { ICON_URL, SERVER_VERSION, serverVersion } from "../../src/server/build-info.js";
+import { ICON_PNG } from "../../src/server/icon.js";
 import { WIDGET_HTML } from "../../src/widget/html.js";
 import { widgetCsp } from "../../harness/server.js";
 import { UNEXPECTED_ERROR, type ToolLog } from "../../src/server/telemetry.js";
@@ -61,8 +63,11 @@ afterAll(async () => {
 describe("initialize", () => {
   it("names the server and gives it an icon at a URL the Vercel deployment serves as a PNG", async () => {
     const info = client.getServerVersion()!;
-    expect(info).toMatchObject({ name: "homefit", title: "HomeFit" });
-    expect(info.icons).toEqual([{ src: "https://homefit-theta.vercel.app/icon.png", mimeType: "image/png", sizes: ["128x128"] }]);
+    expect(info).toMatchObject({ name: "homefit", title: "HomeFit", version: SERVER_VERSION });
+    expect(info.icons).toEqual([{ src: ICON_URL, mimeType: "image/png", sizes: ["128x128"] }]);
+    // The icon's URL carries a hash of its bytes, so a changed icon is a new URL.
+    const { createHash } = await import("node:crypto");
+    expect(ICON_URL).toBe(`https://homefit-theta.vercel.app/icon.png?v=${createHash("sha256").update(ICON_PNG).digest("hex").slice(0, 12)}`);
 
     // vercel.json sends the icon's path to api/icon.ts.
     const vercel = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")) as { rewrites: { source: string; destination: string }[] };
@@ -91,6 +96,13 @@ describe("initialize", () => {
     } finally {
       await new Promise<void>((resolve) => http.close(() => resolve()));
     }
+  });
+});
+
+describe("serverVersion", () => {
+  it("carries the deployed commit on Vercel, so each deploy reports a new version, and the package version elsewhere", () => {
+    expect(serverVersion({ VERCEL_GIT_COMMIT_SHA: "88079dd92988d089ef5441b1b70342c0e61fdaab" })).toBe(`${pkg.version}+88079dd`);
+    expect(serverVersion({})).toBe(pkg.version);
   });
 });
 
@@ -398,6 +410,7 @@ describe("http", () => {
       data: { kind: defaultSource.kind, asOf: defaultSource.asOf, label: defaultSource.label, listings: defaultSource.all().length },
       version: pkg.version,
       widget: WIDGET_URI,
+      icon: ICON_URL,
     });
     // `kind` is "demo" both when demo data is the point and when a snapshot failed to load; the label separates them.
     expect(defaultSource.label).toBe("Demo data, not for sale");

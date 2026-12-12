@@ -41,10 +41,12 @@ async function main(url: string): Promise<boolean> {
 
   // 1. Health
   let served: string | undefined;
+  let health: { version?: string; icon?: string } = {};
   try {
     const res = await fetch(url.replace(/\/mcp\/?$/, "/health"), { headers: { "cache-control": "no-cache" } });
-    const h = (await res.json()) as { data?: { label?: string; listings?: number }; widget?: string };
+    const h = (await res.json()) as { data?: { label?: string; listings?: number }; widget?: string; version?: string; icon?: string };
     served = h.widget;
+    health = h;
     check(res.ok, "/health answers", `${h.data?.label} · ${h.data?.listings} listings · widget ${h.widget ?? "(not named: an older deploy)"}`);
     check(h.widget === WIDGET_URI, "the deploy serves this checkout's widget", h.widget === WIDGET_URI ? WIDGET_URI : `served ${h.widget ?? "an unversioned widget"}, this checkout builds ${WIDGET_URI}. Wait for the deploy to finish, or pull main.`);
   } catch (e) {
@@ -70,8 +72,11 @@ async function main(url: string): Promise<boolean> {
     check(!!ui.csp?.resourceDomains?.includes(TILE_HOST), "_meta.ui.csp allows the tile host", JSON.stringify(ui.csp));
     check(!!oa.resource_domains?.includes(TILE_HOST), "openai/widgetCSP allows the tile host", JSON.stringify(oa));
 
-    // The icon ChatGPT shows beside the app's name.
-    const icons = harness.client.getServerVersion()?.icons ?? [];
+    // The version and the icon ChatGPT shows beside the app's name.
+    const info = harness.client.getServerVersion();
+    check(!!info?.version && info.version === health.version, "initialize reports this deploy's version", `${info?.version} (/health: ${health.version ?? "not named"})`);
+    const icons = info?.icons ?? [];
+    check(icons.some((i) => /[?&]v=[0-9a-f]{12}$/.test(i.src) && i.src === health.icon), "the icon URL carries a hash of the icon, as /health names it", icons.map((i) => i.src).join(", "));
     check(icons.length > 0, "initialize advertises an icon", icons.map((i) => i.src).join(", "));
     for (const icon of icons) {
       try {

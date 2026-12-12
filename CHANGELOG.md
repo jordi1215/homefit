@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- pass 26: every deploy says which one it is.
+  - **Why.** Jordi asked for a version that changes on every deploy, so a host can't mistake a new deploy for the old one. The widget template was already named by a hash; the icon and the server version were not.
+  - **What.** `initialize` reports `1.0.0+<commit>` on Vercel, from its `VERCEL_GIT_COMMIT_SHA`, and the package version elsewhere. The icon is advertised at `/icon.png?v=<hash of the PNG>`, so a changed icon is a new URL. `/health` names both, and `npm run verify:live` checks that they match what `initialize` says.
+  - **Checks.** `npm run typecheck` clean. Unit and integration: 334 of 334. `verify:live` against a local server passes the new checks; the icon fetch needs the live site.
+  - **Not done.** ChatGPT's mention chip still shows a broken image though the icon passes every check. Another MCP project traced the same symptom to ChatGPT itself: the chip's image is a `data:image/svg+xml` URL wrapping a `connectors://<app-id>/logo` reference, not the server's icon, and advertising an icon did not fix it there.
+
 - pass 25: the app icon in ChatGPT.
   - **Why.** In ChatGPT the homefit chip in every chat showed a broken-image icon. The server does advertise one: `initialize` names `https://homefit-theta.vercel.app/icon.png` as a 128 px PNG, and that URL opens fine on its own.
   - **What.** The icon now carries `Cross-Origin-Resource-Policy: cross-origin`, which a page that isolates itself (Cross-Origin-Embedder-Policy) needs before it shows an image from another origin, plus `Content-Length`, `nosniff` and a HEAD answer. That header was the one gap left between the icon and what a working ChatGPT connector serves; ChatGPT's own headers can't be read from here, so it is the likely cause, not a proven one. `npm run verify:live` now fetches every icon `initialize` advertises and checks the status, type, size and that header.
