@@ -362,8 +362,9 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
     await widget.locator("[data-testid=map]").waitFor();
     expect(await hostCalls()).toContainEqual({ type: "displayMode", mode: "fullscreen" });
     await expect(widget.locator("[data-pin]").count()).resolves.toBe(6);
-    await widget.locator("[data-pin]").first().click();
+    // By id, not by position: hovering a pin moves it last in the SVG, so .first() changes.
     const pinId = await widget.locator("[data-pin]").first().getAttribute("data-pin");
+    await widget.locator(`[data-pin="${pinId}"]`).click();
     await expect(widget.locator(`[data-card="${pinId}"]`).getAttribute("class")).resolves.toContain("hl");
     // The action bar stays on screen in fullscreen.
     const bar = await widget.locator(".bar").boundingBox();
