@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { HARD_CAP, plan, reserveCall, run } from "../../scripts/fetch-rentcast.js";
+import { HARD_CAP, plan, rebuild, reserveCall, run } from "../../scripts/fetch-rentcast.js";
 import { searchHomes } from "../../src/core/search.js";
 import { getHome } from "../../src/core/home.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -170,6 +170,19 @@ describe("the fetch script's call cap", () => {
     const source = loadSource(new URL(`file://${join(dir, "snapshot.json")}`));
     expect(source.kind).toBe("rentcast");
     expect(source.asOf).toBe(AS_OF);
+  });
+
+  it("rebuilds the snapshot from the raw responses with no key and no call, keeping the fetch date", async () => {
+    const dir = tmp();
+    const f = vi.fn().mockImplementation(async () => new Response(JSON.stringify([raw({ addressLine2: "Apt 2" })])));
+    await run(opts(dir, f));
+    const usage = readFileSync(join(dir, "usage.json"), "utf8");
+    const snap = rebuild({ rawDir: join(dir, "raw"), snapshotFile: join(dir, "snapshot.json"), log: () => {} });
+    expect(snap.asOf).toBe(AS_OF);
+    expect(snap.listings).toHaveLength(4);
+    expect(snap.listings[0]!.address).toBe("1100 Kinney Ave Apt 2");
+    expect(f).toHaveBeenCalledTimes(4);
+    expect(readFileSync(join(dir, "usage.json"), "utf8")).toBe(usage);
   });
 });
 
