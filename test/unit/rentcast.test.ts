@@ -9,7 +9,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../../src/server/mcp.js";
 import { toListing, type RentCastListing } from "../../src/data/rentcast.js";
-import { DEMO_FALLBACK_LABEL, DEMO_LABEL, SnapshotSource, loadSource, withoutBuildingDuplicates, withPriceChecks } from "../../src/data/source.js";
+import { DEMO_FALLBACK_LABEL, DEMO_LABEL, SnapshotSource, loadSource, withoutBuildingDuplicates, withPriceChecks, withSizeChecks } from "../../src/data/source.js";
 
 const AS_OF = "2026-12-11";
 const raw = (over: Partial<RentCastListing> = {}): RentCastListing => ({
@@ -58,6 +58,37 @@ describe("withPriceChecks", () => {
     const checked = withPriceChecks([rent("a", 1800, 2), rent("b", 2700, 3), rent("c", 1000, 1), rent("room", 1200, 6)]);
     expect(checked.filter((l) => l.priceCheck).map((l) => l.id)).toEqual(["rc:room"]);
     expect(checked.find((l) => l.id === "rc:room")!.priceCheck).toBe("$200 a bedroom against about $900 for rentals nearby: check it's the whole home, not one room");
+  });
+});
+
+describe("withSizeChecks", () => {
+  const rent = (id: string, price: number, squareFootage: number) => toListing(raw({ id, price, bedrooms: 2, squareFootage }), { mode: "rent", metro: "austin", asOf: AS_OF })!;
+
+  it("drops a rental's size when its rent per square foot can't be right, and says what was listed", () => {
+    // The Cupertino case from the second fetch: $2,800 for 2 beds listed as 6,616 sq ft.
+    const checked = withSizeChecks([rent("a", 2800, 1000), rent("b", 3000, 1100), rent("c", 2600, 950), rent("lot", 2800, 6616)]);
+    expect(checked.filter((l) => l.sizeCheck).map((l) => l.id)).toEqual(["rc:lot"]);
+    const lot = checked.find((l) => l.id === "rc:lot")!;
+    expect(lot.sqft).toBeUndefined();
+    expect(lot.sizeCheck).toBe("Listed as 6,616 sq ft at $0.42/sq ft, against about $2.74 for rentals nearby: the size or the rent is likely wrong, so check both");
+    expect(checked.find((l) => l.id === "rc:a")!.sqft).toBe(1000);
+  });
+
+  it("leaves sales alone, since their price check already reads per square foot", () => {
+    const buy = toListing(raw({ id: "big", price: 900_000, squareFootage: 9000 }), { mode: "buy", metro: "austin", asOf: AS_OF })!;
+    expect(withSizeChecks([rent("a", 2800, 1000), buy])[1]).toBe(buy);
+  });
+
+  it("puts the note on the card and keeps the bad size out of a sq ft match", () => {
+    const listings = [rent("a", 2800, 1000), rent("b", 3000, 1100), rent("c", 2600, 950), rent("lot", 2800, 6616)];
+    const source = new SnapshotSource("rentcast", { asOf: AS_OF, listings });
+    const r = searchHomes({ mode: "rent", place: "Austin, TX", sqft_min: 3000 }, source);
+    if (!r.ok) throw new Error(r.message);
+    // Only the lot "passes" 3,000+, and only as size not stated, never as 6,616 sq ft.
+    expect(r.output.homes.map((h) => h.id)).toEqual(["rc:lot"]);
+    const lot = r.output.homes[0];
+    expect(lot?.sqft).toBeUndefined();
+    expect(lot?.watch_out).toContain("Listed as 6,616 sq ft at $0.42/sq ft, against about $2.74 for rentals nearby: the size or the rent is likely wrong, so check both");
   });
 });
 

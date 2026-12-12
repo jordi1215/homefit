@@ -618,6 +618,7 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
   }
 
   if (l.priceCheck) watch.unshift(l.priceCheck);
+  if (l.sizeCheck) watch.push(l.sizeCheck);
   if (input.sqft_min !== undefined && l.sqft === undefined) watch.push(SQFT_NOT_STATED);
   if (input.year_built_min !== undefined && l.yearBuilt === undefined) watch.push(YEAR_BUILT_NOT_STATED);
   if (l.mode === "buy" && (l.hoaMonthly ?? 0) >= 250) watch.push(`HOA ${usd(l.hoaMonthly!)}/mo`);

@@ -16,7 +16,8 @@
     "test:integration": "vitest run test/integration",
     "test:widget": "vitest run test/widget",
     "inspector": "npx @modelcontextprotocol/inspector",
-    "harness": "npm run widget:build && tsx harness/server.ts"
+    "harness": "npm run widget:build && tsx harness/server.ts",
+    "verify:live": "tsx scripts/verify-live.ts"
   },
   "repository": {
     "type": "git",

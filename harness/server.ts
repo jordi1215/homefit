@@ -88,24 +88,56 @@ async function bundleHost(): Promise<string> {
   return r.outputFiles[0]!.text;
 }
 
+/** A Content-Security-Policy for the widget page built from the resource's declared domains, as a host like ChatGPT applies it. */
+export function widgetCsp(meta: Record<string, unknown> | undefined): string {
+  const ui = (meta?.ui ?? {}) as { csp?: { connectDomains?: string[]; resourceDomains?: string[] } };
+  const oa = (meta?.["openai/widgetCSP"] ?? {}) as { connect_domains?: string[]; resource_domains?: string[] };
+  const resource = [...new Set([...(ui.csp?.resourceDomains ?? []), ...(oa.resource_domains ?? [])])].join(" ");
+  const connect = [...new Set([...(ui.csp?.connectDomains ?? []), ...(oa.connect_domains ?? [])])].join(" ");
+  return [
+    "default-src 'none'",
+    "script-src 'unsafe-inline' 'unsafe-eval'",
+    `style-src 'unsafe-inline' ${resource}`.trim(),
+    `img-src data: blob: ${resource}`.trim(),
+    `font-src data: ${resource}`.trim(),
+    `connect-src ${connect || "'none'"}`,
+  ].join("; ");
+}
+
 export interface Harness {
   url: string;
   widgetHtml: string;
+  /** The widget resource's URI and _meta as the server listed them. */
+  widgetUri: string;
+  widgetMeta: Record<string, unknown> | undefined;
   toolResult: CallToolResult;
   client: Client;
   close: () => Promise<void>;
 }
 
-export async function startHarness(opts: { port?: number; query?: Record<string, unknown>; theme?: "light" | "dark" } = {}): Promise<Harness> {
-  const mcp = await startServer(0);
+/**
+ * `mcpUrl` points the harness at a running server, such as the deployment,
+ * instead of starting one. `csp` serves the widget under the CSP its resource
+ * declares, so a missing domain shows up as a blocked request.
+ */
+export async function startHarness(
+  opts: { port?: number; query?: Record<string, unknown>; theme?: "light" | "dark"; mcpUrl?: string; csp?: boolean } = {},
+): Promise<Harness> {
+  const mcp = opts.mcpUrl ? undefined : await startServer(0);
   const client = new Client({ name: "homefit-harness", version: "1.0.0" });
-  await client.connect(new StreamableHTTPClientTransport(new URL(mcp.url)));
+  await client.connect(new StreamableHTTPClientTransport(new URL(opts.mcpUrl ?? mcp!.url)));
 
-  const { contents } = await client.readResource({ uri: "ui://homefit/app.html" });
+  // The template the search tool names, as a host finds it.
+  const { tools } = await client.listTools();
+  const widgetUri = (tools.find((t) => t.name === "search_homes")?._meta?.ui as { resourceUri?: string } | undefined)?.resourceUri;
+  if (!widgetUri) throw new Error("search_homes names no widget template (_meta.ui.resourceUri)");
+  const { contents } = await client.readResource({ uri: widgetUri });
   const widgetHtml = (contents[0] as { text: string }).text;
+  const widgetMeta = (contents[0] as { _meta?: Record<string, unknown> })._meta;
   const query = opts.query ?? DEMO_QUERY;
   const toolResult = (await client.callTool({ name: "search_homes", arguments: query })) as CallToolResult;
   const hostJs = await bundleHost();
+  const headers: Record<string, Record<string, string>> = opts.csp ? { "/widget": { "content-security-policy": widgetCsp(widgetMeta) } } : {};
   const pages: Record<string, [string, string]> = {
     "/": ["text/html; charset=utf-8", hostPage({ toolInput: query, toolResult, theme: opts.theme ?? "light" })],
     "/host.js": ["text/javascript; charset=utf-8", hostJs],
@@ -123,12 +155,13 @@ export async function startHarness(opts: { port?: number; query?: Record<string,
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(r));
       return;
     }
-    const page = pages[new URL(req.url ?? "/", "http://localhost").pathname];
+    const path = new URL(req.url ?? "/", "http://localhost").pathname;
+    const page = pages[path];
     if (!page) {
       res.writeHead(404).end();
       return;
     }
-    res.writeHead(200, { "content-type": page[0] }).end(page[1]);
+    res.writeHead(200, { "content-type": page[0], ...headers[path] }).end(page[1]);
   });
   await new Promise<void>((resolve) => http.listen(opts.port ?? 0, "127.0.0.1", resolve));
   const { port } = http.address() as AddressInfo;
@@ -136,12 +169,14 @@ export async function startHarness(opts: { port?: number; query?: Record<string,
   return {
     url: `http://127.0.0.1:${port}/`,
     widgetHtml,
+    widgetUri,
+    widgetMeta,
     toolResult,
     client,
     close: async () => {
       await client.close();
       await new Promise<void>((resolve) => http.close(() => resolve()));
-      await mcp.close();
+      await mcp?.close();
     },
   };
 }

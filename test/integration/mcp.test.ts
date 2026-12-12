@@ -11,7 +11,9 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { compareOutputSchema, detailOutputSchema, searchOutputSchema } from "../../src/core/schemas.js";
 import { defaultSource, type ListingSource } from "../../src/data/source.js";
-import { createServer } from "../../src/server/mcp.js";
+import { createServer, WIDGET_URI } from "../../src/server/mcp.js";
+import { WIDGET_HTML } from "../../src/widget/html.js";
+import { widgetCsp } from "../../harness/server.js";
 import { UNEXPECTED_ERROR, type ToolLog } from "../../src/server/telemetry.js";
 import { startServer } from "../../src/server/dev.js";
 import { MAX_BODY_BYTES } from "../../src/server/http.js";
@@ -102,9 +104,9 @@ describe("tools/list", () => {
     const { tools } = await client.listTools();
     const meta = Object.fromEntries(tools.map((t) => [t.name, (t._meta?.ui as { resourceUri?: string } | undefined)?.resourceUri]));
     expect(meta).toEqual({
-      search_homes: "ui://homefit/app.html",
-      get_home: "ui://homefit/app.html",
-      compare_homes: "ui://homefit/app.html",
+      search_homes: WIDGET_URI,
+      get_home: WIDGET_URI,
+      compare_homes: WIDGET_URI,
       estimate_monthly_cost: undefined,
     });
     // No legacy Apps SDK template key.
@@ -115,10 +117,10 @@ describe("tools/list", () => {
 describe("resources", () => {
   it("serves the widget as an MCP Apps resource that loads nothing external", async () => {
     const { resources } = await client.listResources();
-    expect(resources.map((r) => [r.uri, r.mimeType])).toEqual([["ui://homefit/app.html", "text/html;profile=mcp-app"]]);
-    const { contents } = await client.readResource({ uri: "ui://homefit/app.html" });
+    expect(resources.map((r) => [r.uri, r.mimeType])).toEqual([[WIDGET_URI, "text/html;profile=mcp-app"]]);
+    const { contents } = await client.readResource({ uri: WIDGET_URI });
     expect(contents).toHaveLength(1);
-    const c = contents[0]! as { mimeType: string; text: string; _meta?: { ui?: Record<string, unknown> } };
+    const c = contents[0]! as { mimeType: string; text: string; _meta?: Record<string, unknown> & { ui?: Record<string, unknown> } };
     expect(c.mimeType).toBe("text/html;profile=mcp-app");
     expect(c.text).toMatch(/^<!doctype html>/i);
     expect(c.text).toContain("ui/initialize");
@@ -132,6 +134,24 @@ describe("resources", () => {
       prefersBorder: true,
       preferredDisplayMode: "inline",
     });
+    // ChatGPT's own keys carry the same tile host.
+    expect(c._meta?.["openai/widgetCSP"]).toEqual({ connect_domains: [], resource_domains: ["https://tile.openstreetmap.org"] });
+    expect(c._meta?.["openai/widgetPrefersBorder"]).toBe(true);
+  });
+
+  it("names the widget by a hash of its HTML, so a changed widget gets a new URI that hosts fetch fresh", async () => {
+    const { createHash } = await import("node:crypto");
+    const hash = createHash("sha256").update(WIDGET_HTML).digest("hex").slice(0, 12);
+    expect(WIDGET_URI).toBe(`ui://homefit/app-${hash}.html`);
+    const { contents } = await client.readResource({ uri: WIDGET_URI });
+    expect((contents[0] as { text: string }).text).toBe(WIDGET_HTML);
+  });
+
+  it("declares a CSP that lets the widget load street tiles and nothing else from outside", async () => {
+    const { contents } = await client.readResource({ uri: WIDGET_URI });
+    const csp = widgetCsp((contents[0] as { _meta?: Record<string, unknown> })._meta);
+    expect(csp).toContain("img-src data: blob: https://tile.openstreetmap.org");
+    expect(csp).toContain("connect-src 'none'");
   });
 });
 
@@ -369,6 +389,7 @@ describe("http", () => {
       ok: true,
       data: { kind: defaultSource.kind, asOf: defaultSource.asOf, label: defaultSource.label, listings: defaultSource.all().length },
       version: pkg.version,
+      widget: WIDGET_URI,
     });
     // `kind` is "demo" both when demo data is the point and when a snapshot failed to load; the label separates them.
     expect(defaultSource.label).toBe("Demo data, not for sale");
