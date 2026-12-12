@@ -7,6 +7,7 @@ import {
   SQFT_NOT_STATED,
   TAG_LABELS,
   TAG_SHORT,
+  TAGS,
   YEAR_BUILT_NOT_STATED,
   type DescriptionOnlyFact,
   type Listing,
@@ -151,9 +152,16 @@ function petTag(p: "dog" | "cat"): Tag {
  * The plan for one search: the filters to run, the receipt, and what each home
  * is checked against. `describes` says whether the listings being searched carry
  * description text, which is what decides whether a free-text ask can be read
- * out of one or comes back as not checked.
+ * out of one or comes back as not checked. `stated` holds the features at least
+ * one of those listings states either way: a feature none of them states can't
+ * be filtered or ranked on, so its receipt line says not checked, not applied.
  */
-function plan(input: SearchInput, place: { label: string; status: "applied" | "approximated"; note?: string }, describes = false): Plan {
+function plan(
+  input: SearchInput,
+  place: { label: string; status: "applied" | "approximated"; note?: string },
+  describes = false,
+  stated: ReadonlySet<Tag> = new Set(TAGS),
+): Plan {
   const filters: Filter[] = [];
   const criteria: Criterion[] = [];
   const required: Plan["required"] = [];
@@ -298,6 +306,11 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
       return;
     }
     required.push({ tag, field });
+    if (!stated.has(tag)) {
+      // No listing here says either way, so there is nothing to filter on: every home stays in, marked not stated.
+      criteria.push({ field, ask, kind: "hard", status: "unverified", note: `None of these listings say, so this was not checked. Each home shows it as not stated, to ask about.` });
+      return;
+    }
     const loose = (l: Listing) => tagState(l, tag) !== "no";
     filters.push({
       field,
@@ -333,7 +346,7 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
   }
 
   if (strict) {
-    if (required.length) {
+    if (required.some((r) => stated.has(r.tag))) {
       // Never fails on its own: dropping it puts the tag filters back on their loose test. It goes
       // before them so that on a tie relaxation offers it, which keeps the must-haves.
       filters.splice(tagsAt, 0, { field: STRICT, label: "Confirmed only", test: () => true, miss: () => ({ label: "", off: 0 }), drop: (i) => without(i, STRICT) });
@@ -343,13 +356,17 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
         ask: "Confirmed only",
         kind: "hard",
         status: "unverified",
-        note: "No must-have or rental pet rule to confirm, so this changed nothing.",
+        note: required.length ? "None of these listings state the features asked for, so there was nothing to confirm." : "No must-have or rental pet rule to confirm, so this changed nothing.",
       });
     }
   }
 
   for (const tag of input.nice_to_have ?? []) {
-    criteria.push({ field: `nice_to_have:${tag}`, ask: TAG_LABELS[tag], kind: "soft", status: "applied", note: "Ranks homes that have it higher." });
+    criteria.push(
+      stated.has(tag)
+        ? { field: `nice_to_have:${tag}`, ask: TAG_LABELS[tag], kind: "soft", status: "applied", note: "Ranks homes that have it higher." }
+        : { field: `nice_to_have:${tag}`, ask: TAG_LABELS[tag], kind: "soft", status: "unverified", note: `None of these listings say, so it changed no ranking. Each home shows it as not stated, to ask about.` },
+    );
   }
 
   for (const c of input.commute ?? []) {
@@ -639,7 +656,8 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
   const pool = source.all().filter((l) => l.mode === input.mode && place.test(l));
   // A free-text ask is only read out of a description where the listings have
   // one. On data that carries no text, every such ask stays not checked.
-  const p = plan(input, place, pool.some((l) => l.description !== undefined));
+  const stated = new Set(TAGS.filter((t) => pool.some((l) => tagState(l, t) !== "unknown")));
+  const p = plan(input, place, pool.some((l) => l.description !== undefined), stated);
   const fresh = pool.filter((l) => !isStale(l, source.asOf));
   const passesAll = (l: Listing, skip: Filter[] = []) => passes(p.filters, l, skip);
 
