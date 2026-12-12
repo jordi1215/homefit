@@ -130,7 +130,7 @@ curl https://homefit-theta.vercel.app/health
 # {"ok":true,"data":{"kind":"rentcast","asOf":"2026-12-12","label":"RentCast listings as of Dec 12, 2026","listings":2804},"version":"1.0.0","widget":"ui://homefit/app-<hash>.html"}
 ```
 
-`npm run verify:live` checks the deployment the way ChatGPT meets it: `/health`, then over MCP the tool list, the widget template (its street-map and "no photo" code, the tile host in both `_meta.ui.csp` and `openai/widgetCSP`, and that it is this checkout's build), a real Cupertino search, and finally that template rendered in Chromium under the CSP it declares, loading real OpenStreetMap tiles. It saves `verify-live.png` and exits 1 on any failure. Pass a URL to check another server: `npm run verify:live -- http://127.0.0.1:3000/mcp`.
+`npm run verify:live` checks the deployment the way ChatGPT meets it: `/health`, then over MCP the tool list, the widget template (its street-map and "no photo" code, the tile host in both `_meta.ui.csp` and `openai/widgetCSP`, and that it is this checkout's build), the icon `initialize` advertises (200, PNG, its declared size, and `Cross-Origin-Resource-Policy: cross-origin` so ChatGPT may show it), a real Cupertino search, and finally that template rendered in Chromium under the CSP it declares, loading real OpenStreetMap tiles. It saves `verify-live.png` and exits 1 on any failure. Pass a URL to check another server: `npm run verify:live -- http://127.0.0.1:3000/mcp`.
 
 The server runs on Vercel Hobby, the free tier. Other deployment URLs sit behind Vercel Authentication, so use the one above.
 

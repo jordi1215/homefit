@@ -10,8 +10,10 @@
  *    serves it with the street-map and "no photo" code and the tile host in
  *    both CSP keys (_meta.ui.csp and openai/widgetCSP), and it is the same
  *    build as this checkout.
- * 3. A real Cupertino search_homes call.
- * 4. The served template rendered in Chromium with that result, under the CSP
+ * 3. The icon initialize advertises: served as a 128 px PNG that another
+ *    origin may show (Cross-Origin-Resource-Policy: cross-origin).
+ * 4. A real Cupertino search_homes call.
+ * 5. The served template rendered in Chromium with that result, under the CSP
  *    it declares, loading real OpenStreetMap tiles. A screenshot is saved.
  *
  * Needs network access and Playwright's Chromium (npx playwright install chromium).
@@ -68,6 +70,25 @@ async function main(url: string): Promise<boolean> {
     check(!!ui.csp?.resourceDomains?.includes(TILE_HOST), "_meta.ui.csp allows the tile host", JSON.stringify(ui.csp));
     check(!!oa.resource_domains?.includes(TILE_HOST), "openai/widgetCSP allows the tile host", JSON.stringify(oa));
 
+    // The icon ChatGPT shows beside the app's name.
+    const icons = harness.client.getServerVersion()?.icons ?? [];
+    check(icons.length > 0, "initialize advertises an icon", icons.map((i) => i.src).join(", "));
+    for (const icon of icons) {
+      try {
+        const res = await fetch(icon.src);
+        const png = Buffer.from(await res.arrayBuffer());
+        const size = png.subarray(1, 4).toString("ascii") === "PNG" ? `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}` : "not a PNG";
+        const corp = res.headers.get("cross-origin-resource-policy");
+        check(
+          res.status === 200 && res.headers.get("content-type") === icon.mimeType && (icon.sizes ?? []).includes(size) && corp === "cross-origin",
+          `the icon is served as ${icon.mimeType} ${icon.sizes?.join(",")} that another origin may show`,
+          `${icon.src}: ${res.status}, ${res.headers.get("content-type")}, ${size}, Cross-Origin-Resource-Policy ${corp ?? "missing"}`,
+        );
+      } catch (e) {
+        check(false, "the icon loads", `${icon.src}: ${String(e)}`);
+      }
+    }
+
     const sc = harness.toolResult.structuredContent as
       | { homes?: { id: string; address: string; sqft?: number; watch_out: string[] }[]; total_matches?: number; data?: { label: string } }
       | undefined;
@@ -76,7 +97,7 @@ async function main(url: string): Promise<boolean> {
     const alpine = homes.find((h) => h.address.startsWith("10301 Alpine Dr"));
     if (alpine) check(alpine.sqft === undefined && alpine.watch_out.some((w) => w.includes("check both")), "10301 Alpine Dr shows no 6,616 sq ft and says to check", alpine.watch_out.join(" | "));
 
-    // 4. Render
+    // 5. Render
     let browser;
     try {
       browser = await chromium.launch();
