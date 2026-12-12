@@ -1,0 +1,20 @@
+Copyright (c) 2026 Jordi Ramos Chen. All rights reserved.
+
+This repository is public only so that it can be viewed and evaluated,
+for example by HiringCafe as part of a hiring process.
+
+No license is granted. Without the prior written permission of the
+copyright holder, you may not copy, modify, distribute, sublicense, sell,
+deploy or otherwise use this software, its documentation or its data, in
+whole or in part. Viewing the repository on GitHub, and the forks GitHub's
+Terms of Service allow, grant no further rights.
+
+Listing data in data/rentcast-snapshot.json comes from RentCast and remains
+subject to RentCast's own terms.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+
+For permission requests, contact the copyright holder through GitHub:
+https://github.com/jordi1215
