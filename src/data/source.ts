@@ -54,29 +54,64 @@ export function dataInfo(source: ListingSource): { kind: ListingSource["kind"]; 
   return { kind: source.kind, asOf: source.asOf, label: source.label };
 }
 
-/** Under this share of the metro's median price per square foot, a sale listing gets a price check. */
+/**
+ * Drops a listing with no unit that repeats one with a unit at the same
+ * address, mode, price, beds and baths: the building listed once and the
+ * apartment once. On the first RentCast fetch, "1914 Hearthside Dr" and
+ * "1914 Hearthside Dr Apt 101", both $1,095 for 2 beds. Two units with the
+ * same price are two homes and both stay.
+ */
+export function withoutBuildingDuplicates(listings: Listing[]): Listing[] {
+  const key = (l: Listing, address: string) => [l.mode, address, l.zip, l.price, l.beds, l.baths].join("|");
+  const units = new Set(
+    listings.flatMap((l) => {
+      const base = l.address.match(/^(.*) (?:Apt|Unit|Ste|Ph|#) ?\S+$/)?.[1];
+      return base ? [key(l, base)] : [];
+    }),
+  );
+  return listings.filter((l) => !units.has(key(l, l.address)));
+}
+
+/** Under this share of the metro's median, a listing gets a price check. */
 export const PRICE_CHECK_SHARE = 0.25;
 
 /**
- * Flags sale listings priced far under their metro's median per square foot.
- * Real feeds carry part-ownership shares and lots typed as houses: on the first
- * RentCast fetch, a "3 bed house" in Austin at $32,000. The listing stays in,
- * with the reason on its card, and ranks below whole homes.
+ * A sale is measured per square foot and a rental per bedroom: what a part
+ * share or a single room undercuts. Undefined where the listing can't be measured.
+ */
+function unitPrice(l: Listing): number | undefined {
+  if (l.mode === "buy") return l.sqft ? l.price / l.sqft : undefined;
+  return l.beds >= 1 ? l.price / l.beds : undefined;
+}
+
+/**
+ * Flags listings priced far under their metro's median for their kind. Real
+ * feeds carry part-ownership shares typed as houses and single rooms typed as
+ * homes: on the first RentCast fetch, a "3 bed house" in Austin at $32,000 and
+ * a "6 bed" in San Francisco at $1,495 a month. The listing stays in, with the
+ * reason on its card, and ranks below whole homes.
  */
 export function withPriceChecks(listings: Listing[]): Listing[] {
   const median = new Map<string, number>();
-  for (const metro of new Set(listings.map((l) => l.metro))) {
-    const ppsf = listings
-      .filter((l) => l.metro === metro && l.mode === "buy" && l.sqft)
-      .map((l) => l.price / l.sqft!)
+  const group = (l: Listing) => `${l.metro}|${l.mode}`;
+  for (const g of new Set(listings.map(group))) {
+    const each = listings
+      .filter((l) => group(l) === g)
+      .map(unitPrice)
+      .filter((n): n is number => n !== undefined)
       .sort((a, b) => a - b);
-    if (ppsf.length) median.set(metro, ppsf[Math.floor(ppsf.length / 2)]!);
+    if (each.length) median.set(g, each[Math.floor(each.length / 2)]!);
   }
   const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
   return listings.map((l) => {
-    const m = median.get(l.metro);
-    if (l.mode !== "buy" || !l.sqft || !m || l.price / l.sqft >= m * PRICE_CHECK_SHARE) return l;
-    return { ...l, priceCheck: `${usd(l.price / l.sqft)}/sq ft against about ${usd(m)} for homes for sale nearby: check it's a whole home, not a share or a lot` };
+    const m = median.get(group(l));
+    const u = unitPrice(l);
+    if (!m || u === undefined || u >= m * PRICE_CHECK_SHARE) return l;
+    const priceCheck =
+      l.mode === "buy"
+        ? `${usd(u)}/sq ft against about ${usd(m)} for homes for sale nearby: check it's a whole home, not a share or a lot`
+        : `${usd(u)} a bedroom against about ${usd(m)} for rentals nearby: check it's the whole home, not one room`;
+    return { ...l, priceCheck };
   });
 }
 
@@ -97,7 +132,7 @@ export class SnapshotSource implements ListingSource {
     // owns it: no handler, card or filter downstream parses listing text, and a
     // source that carries no description (every source today) is passed through
     // untouched. See src/data/extract.ts.
-    this.listings = withPriceChecks(data.listings.map(withDescriptionFacts));
+    this.listings = withPriceChecks(withoutBuildingDuplicates(data.listings).map(withDescriptionFacts));
     this.index = new Map(this.listings.map((l) => [l.id, l]));
   }
 

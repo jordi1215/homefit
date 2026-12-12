@@ -9,7 +9,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../../src/server/mcp.js";
 import { toListing, type RentCastListing } from "../../src/data/rentcast.js";
-import { DEMO_FALLBACK_LABEL, DEMO_LABEL, SnapshotSource, loadSource, withPriceChecks } from "../../src/data/source.js";
+import { DEMO_FALLBACK_LABEL, DEMO_LABEL, SnapshotSource, loadSource, withoutBuildingDuplicates, withPriceChecks } from "../../src/data/source.js";
 
 const AS_OF = "2026-12-11";
 const raw = (over: Partial<RentCastListing> = {}): RentCastListing => ({
@@ -34,12 +34,27 @@ const raw = (over: Partial<RentCastListing> = {}): RentCastListing => ({
 });
 const tmp = () => mkdtempSync(join(tmpdir(), "homefit-rc-"));
 
+describe("withoutBuildingDuplicates", () => {
+  it("drops the building's listing when its unit is listed at the same price, and keeps two units", () => {
+    const rent = (id: string, line2?: string, price = 1095) => toListing(raw({ id, addressLine1: "1914 Hearthside Dr", addressLine2: line2, price }), { mode: "rent", metro: "austin", asOf: AS_OF })!;
+    const kept = withoutBuildingDuplicates([rent("bldg"), rent("101", "Apt 101"), rent("102", "Apt 102"), rent("other", undefined, 1200)]);
+    expect(kept.map((l) => l.id)).toEqual(["rc:101", "rc:102", "rc:other"]);
+  });
+});
+
 describe("withPriceChecks", () => {
   it("flags a sale far under its metro's median price per square foot, and leaves the rest alone", () => {
     const buy = (id: string, price: number) => toListing(raw({ id, price, squareFootage: 2000 }), { mode: "buy", metro: "austin", asOf: AS_OF })!;
     const checked = withPriceChecks([buy("a", 600_000), buy("b", 700_000), buy("c", 650_000), buy("share", 32_000)]);
     expect(checked.filter((l) => l.priceCheck).map((l) => l.id)).toEqual(["rc:share"]);
     expect(checked.find((l) => l.id === "rc:share")!.priceCheck).toBe("$16/sq ft against about $325 for homes for sale nearby: check it's a whole home, not a share or a lot");
+  });
+
+  it("flags a rental priced like one room, by rent per bedroom", () => {
+    const rent = (id: string, price: number, bedrooms: number) => toListing(raw({ id, price, bedrooms }), { mode: "rent", metro: "austin", asOf: AS_OF })!;
+    const checked = withPriceChecks([rent("a", 1800, 2), rent("b", 2700, 3), rent("c", 1000, 1), rent("room", 1200, 6)]);
+    expect(checked.filter((l) => l.priceCheck).map((l) => l.id)).toEqual(["rc:room"]);
+    expect(checked.find((l) => l.id === "rc:room")!.priceCheck).toBe("$200 a bedroom against about $900 for rentals nearby: check it's the whole home, not one room");
   });
 });
 
