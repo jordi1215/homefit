@@ -372,7 +372,7 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
   });
 
   it("'Compare selected' calls compare_homes for the two picked homes with the search's criteria", async () => {
-    const compare = widget.locator("[data-act=compare]");
+    const compare = widget.locator(".bar [data-act=compare]");
     await expect(compare.isDisabled()).resolves.toBe(true);
     const ids = await widget.locator("[data-pick]").evaluateAll((els) => [els[1], els[3]].map((e) => e!.getAttribute("data-pick")));
     await widget.locator("[data-pick]").nth(1).check();
@@ -422,6 +422,44 @@ describe("in an MCP Apps host (AppBridge over postMessage)", () => {
       // Nothing covers the middle of the pin, so a tap lands on it.
       expect(a.topId).toBe(a.id);
     }
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("says what to do next right where Compare is ticked, and compares from there", async () => {
+    const barHint = widget.locator("[data-testid=bar-hint]");
+    await expect(barHint.textContent()).resolves.toBe("Tick Compare on 2 to 4 homes to see them side by side.");
+    await expect(widget.locator("[data-act=clear-picks]").count()).resolves.toBe(0);
+    const ids = await widget.locator("[data-pick]").evaluateAll((els) => [els[0], els[2]].map((e) => e!.getAttribute("data-pick")!));
+    await widget.locator("[data-pick]").nth(0).check();
+    // One pick: the ticked card itself says one more is needed.
+    const hint = widget.locator(`[data-card="${ids[0]}"] [data-testid=pick-hint]`);
+    await expect(hint.textContent()).resolves.toBe("Pick one more to compare");
+    await expect(barHint.textContent()).resolves.toBe("1 home picked. Pick one more to compare.");
+    await expect(widget.locator("[data-act=clear-picks]").count()).resolves.toBe(1);
+    await widget.locator("[data-pick]").nth(2).check();
+    // Two picks: the hint gives way to a Compare button on the card just ticked.
+    await expect(widget.locator("[data-testid=pick-hint]").count()).resolves.toBe(0);
+    const button = widget.locator(`[data-card="${ids[1]}"] [data-testid=pick-compare]`);
+    await expect(button.textContent()).resolves.toBe("Compare these 2");
+    await expect(widget.locator("[data-testid=pick-compare]").count()).resolves.toBe(1);
+    await button.click();
+    await widget.locator("[data-testid=compare-homes]").waitFor();
+    const echo = (harness.toolResult.structuredContent as SearchOutput).echo;
+    expect((await hostCalls()).filter((c) => c.type === "callTool")).toEqual([{ type: "callTool", name: "compare_homes", args: { ids, criteria: echo } }]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  it("stops at 4 picks, the most compare_homes takes, and Clear unticks them all", async () => {
+    for (const i of [0, 1, 2, 3]) await widget.locator("[data-pick]").nth(i).check();
+    await expect(widget.locator("[data-testid=bar-hint]").textContent()).resolves.toBe("4 homes picked, the most at once.");
+    await expect(widget.locator("[data-testid=pick-compare]").textContent()).resolves.toBe("Compare these 4");
+    const disabled = await widget.locator("[data-pick]").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).disabled));
+    expect(disabled).toEqual([false, false, false, false, true, true]);
+    await widget.locator("[data-act=clear-picks]").click();
+    const after = await widget.locator("[data-pick]").evaluateAll((els) => els.map((e) => [(e as HTMLInputElement).checked, (e as HTMLInputElement).disabled]));
+    expect(after).toEqual(Array(6).fill([false, false]));
+    await expect(widget.locator(".bar [data-act=compare]").isDisabled()).resolves.toBe(true);
+    await expect(widget.locator("[data-act=clear-picks]").count()).resolves.toBe(0);
     expect(consoleErrors).toEqual([]);
   });
 

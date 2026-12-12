@@ -93,6 +93,7 @@ The reasons are in [`docs/DESIGN.md`](docs/DESIGN.md#10-cut-and-why).
 
 - The only live ChatGPT run was Dec 10, on the free plan and the demo data. Search, chip tap, Show cheaper, compare, tour checklist and near misses all worked. The real snapshot and the inline map have landed since.
 - The snapshot is taken by hand. The scheduled refresh above is designed, not built.
+- **School district boundaries are the next data source to add.** A tester asked to check that a home sits inside a given school district. RentCast has no district field, so the plan is to place each home's coordinates inside the public district boundary files the Census Bureau publishes, which are free. That is a fact about the home, so it stays within the fair-housing line, unlike school ratings. Not built yet.
 - RentCast's own fields set the limits: no pets, laundry, yard, garage, description or flood zone, and about 1 in 5 listings has no year built. The Bay Area snapshot reaches the East Bay too, and a "Peninsula" search leaves East Bay and South Bay cities out. RentCast's first 20-mile Peninsula sale call returned no home in San Mateo, Redwood City or Burlingame; the second, 10 miles around Redwood City, added 394, so a Peninsula sale search now finds homes there.
 - `preferredDisplayMode: "inline"` is set on the resource, but where ChatGPT reads it is unverified.
 - Commute times are estimates, not routing. They land within about 5 minutes of real drive times on the six city pairs in `test/unit/commute.test.ts`.
