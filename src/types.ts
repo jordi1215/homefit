@@ -16,6 +16,35 @@ export type Tag = (typeof TAGS)[number];
 export const RENT_ONLY: Tag[] = ["dog_ok", "cat_ok"];
 export const BUY_ONLY: Tag[] = ["no_hoa", "new_roof"];
 
+/**
+ * Facts only a listing's prose states: no listing feed carries a field for any
+ * of them. Each one is an ask the query bank recorded and homefit could not
+ * check (`docs/QUERY-BANK.md` rows 1, 3, 6, 21, 22). They are not tags, because
+ * a tag is something a structured source can confirm and these never are.
+ */
+export const DESCRIPTION_ONLY_FACTS = ["fireplace", "hardwood_floors", "no_carpet", "primary_bed_main", "rv_parking", "no_broker_fee"] as const;
+export type DescriptionOnlyFact = (typeof DESCRIPTION_ONLY_FACTS)[number];
+
+/** Anything the description reader can state: a tag, or a description-only fact. */
+export type Fact = Tag | DescriptionOnlyFact;
+
+/** One fact a description states, with the words that say so. */
+export interface DescriptionFact {
+  fact: Fact;
+  value: boolean;
+  /** The words that say so, copied exactly out of the description. */
+  evidence: string;
+}
+
+export const DESCRIPTION_FACT_LABELS: Record<DescriptionOnlyFact, string> = {
+  fireplace: "Fireplace",
+  hardwood_floors: "Wood floors",
+  no_carpet: "No carpet",
+  primary_bed_main: "Primary bed on main",
+  rv_parking: "RV parking",
+  no_broker_fee: "No broker fee",
+};
+
 export const PROPERTY_TYPES = ["house", "condo", "townhouse", "apartment"] as const;
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
 
@@ -52,6 +81,14 @@ export interface Listing {
   hoaMonthly?: number;
   daysOnMarket: number;
   lastSeenDate: string;
+  /** The listing's own description text, when its source carries one. No source homefit reads today does. */
+  description?: string;
+  /**
+   * What `src/data/extract.ts` read out of `description`. Derived, never
+   * authored: the data boundary recomputes it from the text on every load, so a
+   * snapshot cannot assert a fact its own text does not state.
+   */
+  descriptionFacts?: readonly DescriptionFact[];
   tags: Partial<Record<Tag, Checked<boolean>>>;
   flood: Checked<{ zone: string; high_risk: boolean }>;
   source: { name: string; kind: "demo" | "rentcast"; url?: string; asOf: string };
@@ -79,6 +116,7 @@ export const TAG_LABELS: Record<Tag, string> = {
  */
 export const notStatedWatch = (tag: Tag) => `${TAG_LABELS[tag]}: not stated in the listing`;
 export const SQFT_NOT_STATED = "Square footage not stated";
+export const YEAR_BUILT_NOT_STATED = "Year built not stated";
 
 /** Lower-case nouns for "<tag>: not stated" chips on result cards. */
 export const TAG_SHORT: Record<Tag, string> = {

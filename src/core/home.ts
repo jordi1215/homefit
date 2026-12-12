@@ -1,23 +1,20 @@
+import { descriptionNote, DESCRIPTION_SOURCE, isDescriptionOnlyFact } from "../data/extract.js";
 import { findAnchor, type Anchor } from "../data/places.js";
-import { defaultSource, type ListingSource } from "../data/source.js";
-import { BUY_ONLY, RENT_ONLY, TAGS, TAG_LABELS, type Listing } from "../types.js";
+import { dataInfo, defaultSource, type ListingSource } from "../data/source.js";
+import { BUY_ONLY, DESCRIPTION_FACT_LABELS, RENT_ONLY, TAGS, TAG_LABELS, type Listing } from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import type { CompareOutput, DetailOutput, HomeCard, SearchInput } from "./schemas.js";
-import { DEMO_LABEL, commuteMinutes, floodLabel, matchAgainst, monthlyFor, tagState } from "./search.js";
+import { commuteMinutes, floodLabel, matchAgainst, monthlyFor, tagState } from "./search.js";
 import { verdicts } from "./verdict.js";
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
-
-function dataInfo(source: ListingSource) {
-  return { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : "Listing data" };
-}
 
 function baseCard(l: Listing): HomeCard {
   const why: string[] = [];
   const watch: string[] = [];
   for (const tag of TAGS) {
     const c = l.tags[tag];
-    if (c?.status === "ok" && c.value) why.push(`${TAG_LABELS[tag]} (listed)`);
+    if (c?.status === "ok" && c.value) why.push(`${TAG_LABELS[tag]} ${descriptionNote(l, tag) ?? "(listed)"}`);
   }
   if (l.flood.status === "ok" && l.flood.value.high_risk) watch.push(`Flood zone ${l.flood.value.zone}, high risk (demo flood table)`);
   if (l.mode === "buy" && (l.hoaMonthly ?? 0) >= 250) watch.push(`HOA ${usd(l.hoaMonthly!)}/mo`);
@@ -66,6 +63,18 @@ export function getHome(id: string, source: ListingSource = defaultSource): Tool
     if (c.status === "unverified") return { label: TAG_LABELS[tag], value: c.reason, status: "unverified" as const };
     return { label: TAG_LABELS[tag], value: c.value ? "Yes" : "No", status: "ok" as const, source: c.source, asOf: c.asOf };
   });
+  // What the description stated that no tag covers. Each carries the words it
+  // was read from, the same way a tag carries its source.
+  for (const f of l.descriptionFacts ?? []) {
+    if (!isDescriptionOnlyFact(f.fact)) continue;
+    checks.push({
+      label: DESCRIPTION_FACT_LABELS[f.fact],
+      value: f.value ? "Yes" : "No",
+      status: "ok",
+      source: `${DESCRIPTION_SOURCE}: "${f.evidence}"`,
+      asOf: l.source.asOf,
+    });
+  }
   if (l.flood.status === "ok") {
     checks.push({ label: "Flood zone", value: floodLabel(l)!, status: "ok", source: l.flood.source, asOf: l.flood.asOf });
   } else {
@@ -101,6 +110,13 @@ export function compareHomes(ids: string[], opts: CompareOptions = {}, source: L
   if (missing.length) return { ok: false, message: `Unknown home id(s): ${missing.join(", ")}. Use ids from search_homes results.` };
   const homes = unique.map((id) => source.byId(id)!);
   const anchor = commuteTo ? findAnchor(commuteTo) : undefined;
+  // Saying nothing would hand back a comparison with no drive-time row and no
+  // reason, which reads as "these homes have no commute" rather than "I could
+  // not place that". search_homes answers an unknown commute the same way.
+  const commute_note =
+    commuteTo && !anchor
+      ? `I don't know where "${commuteTo}" is, so drive times were not compared. Known places include Stanford, SFO, UT Austin and Downtown Austin.`
+      : undefined;
   const anchors: Anchor[] = [];
   for (const a of [anchor, ...(criteria?.commute ?? []).map((c) => findAnchor(c.to))]) {
     if (a && !anchors.some((x) => x.name === a.name)) anchors.push(a);
@@ -185,6 +201,7 @@ export function compareHomes(ids: string[], opts: CompareOptions = {}, source: L
       }),
       rows,
       commute_to: anchor?.name,
+      commute_note,
       with_criteria: !!criteria,
       data: dataInfo(source),
     },

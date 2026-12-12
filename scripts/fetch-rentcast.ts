@@ -1,0 +1,115 @@
+/**
+ * One-time RentCast snapshot for homefit. Run it on your own machine, never on Vercel.
+ *
+ *   RENTCAST_API_KEY=... npx tsx scripts/fetch-rentcast.ts --dry-run   # print the plan, no calls
+ *   RENTCAST_API_KEY=... npx tsx scripts/fetch-rentcast.ts             # 4 calls
+ *
+ * - The key comes only from the RENTCAST_API_KEY environment variable.
+ * - A lifetime cap of 10 call attempts, a constant in code. Each attempt is counted
+ *   in .rentcast-usage.json (gitignored, never reset) before the request goes out,
+ *   so a timeout that RentCast still billed is counted too. No retries, no paging.
+ * - Raw responses go to data/raw/ (gitignored). The server reads only the trimmed
+ *   data/rentcast-snapshot.json, which keeps the fields a card shows and drops agent contacts.
+ * - Each call returns up to 500 listings, newest seen first: a sample, not the whole metro.
+ *
+ * Afterwards, delete or regenerate the key in RentCast's dashboard so nothing can bill it.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { toListing, type ListingSnapshot, type RentCastListing } from "../src/data/rentcast.js";
+import type { Listing, MetroId, Mode } from "../src/types.js";
+
+export const HARD_CAP = 10;
+const BASE = "https://api.rentcast.io/v1";
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+
+export interface Query {
+  metro: MetroId;
+  mode: Mode;
+  url: string;
+}
+
+/** Two metros times sale and rent: four calls. A radius around one center covers each metro. */
+export function plan(): Query[] {
+  const centers: { metro: MetroId; lat: number; lng: number; radiusMi: number }[] = [
+    { metro: "austin", lat: 30.3, lng: -97.72, radiusMi: 20 },
+    { metro: "sf_peninsula", lat: 37.53, lng: -122.27, radiusMi: 20 },
+  ];
+  return centers.flatMap(({ metro, lat, lng, radiusMi }) =>
+    (["buy", "rent"] as const).map((mode) => {
+      const path = mode === "buy" ? "listings/sale" : "listings/rental/long-term";
+      const q = new URLSearchParams({ latitude: String(lat), longitude: String(lng), radius: String(radiusMi), status: "Active", limit: "500" });
+      return { metro, mode, url: `${BASE}/${path}?${q}` };
+    }),
+  );
+}
+
+/** Counts an attempt against the lifetime cap, or throws once the cap is reached. */
+export function reserveCall(usageFile: string): number {
+  const used = existsSync(usageFile) ? (JSON.parse(readFileSync(usageFile, "utf8")) as { attempts: number }).attempts : 0;
+  if (used >= HARD_CAP) throw new Error(`RentCast cap of ${HARD_CAP} call attempts reached (${usageFile}). Refusing to call again.`);
+  writeFileSync(usageFile, JSON.stringify({ attempts: used + 1 }));
+  return used + 1;
+}
+
+export interface RunOptions {
+  apiKey: string | undefined;
+  dryRun: boolean;
+  fetch: typeof fetch;
+  usageFile: string;
+  rawDir: string;
+  snapshotFile: string;
+  asOf: string;
+  log: (line: string) => void;
+}
+
+export async function run(o: RunOptions): Promise<ListingSnapshot | undefined> {
+  const queries = plan();
+  if (o.dryRun) {
+    for (const q of queries) o.log(`would call: ${q.url}`);
+    return undefined;
+  }
+  if (!o.apiKey) throw new Error("Set RENTCAST_API_KEY in the environment. The key is never read from a file in the repo.");
+  if (queries.length > HARD_CAP) throw new Error("The plan has more calls than the cap allows.");
+
+  mkdirSync(o.rawDir, { recursive: true });
+  const listings: Listing[] = [];
+  for (const q of queries) {
+    const n = reserveCall(o.usageFile);
+    o.log(`call ${n} of ${HARD_CAP}: ${q.mode} ${q.metro}`);
+    const res = await o.fetch(q.url, { headers: { "X-Api-Key": o.apiKey, accept: "application/json" } });
+    if (!res.ok) throw new Error(`RentCast answered ${res.status} for ${q.mode} ${q.metro}. Stopping; no retry.`);
+    const body = (await res.json()) as RentCastListing[];
+    writeFileSync(`${o.rawDir}/${q.metro}-${q.mode}.json`, JSON.stringify(body));
+    const mapped = body.map((r) => toListing(r, { mode: q.mode, metro: q.metro, asOf: o.asOf })).filter((l): l is Listing => !!l);
+    o.log(`  ${body.length} listings, ${mapped.length} kept`);
+    listings.push(...mapped);
+  }
+
+  const snapshot: ListingSnapshot = {
+    notice: `Real listings via RentCast API, fetched ${o.asOf}. A sample of the most recently seen listings in each metro, not every listing.`,
+    asOf: o.asOf,
+    listings,
+  };
+  mkdirSync(dirname(o.snapshotFile), { recursive: true });
+  writeFileSync(o.snapshotFile, JSON.stringify(snapshot, null, 1));
+  o.log(`wrote ${listings.length} listings to ${o.snapshotFile}`);
+  return snapshot;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  run({
+    apiKey: process.env.RENTCAST_API_KEY,
+    dryRun: process.argv.includes("--dry-run"),
+    fetch,
+    usageFile: `${ROOT}.rentcast-usage.json`,
+    rawDir: `${ROOT}data/raw`,
+    snapshotFile: `${ROOT}data/rentcast-snapshot.json`,
+    asOf: new Date().toISOString().slice(0, 10),
+    log: console.log,
+  }).catch((e: Error) => {
+    console.error(e.message);
+    process.exit(1);
+  });
+}

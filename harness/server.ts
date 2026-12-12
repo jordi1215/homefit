@@ -110,7 +110,8 @@ export async function startHarness(opts: { port?: number; query?: Record<string,
     "/": ["text/html; charset=utf-8", hostPage({ toolInput: query, toolResult, theme: opts.theme ?? "light" })],
     "/host.js": ["text/javascript; charset=utf-8", hostJs],
     "/widget": ["text/html; charset=utf-8", widgetHtml],
-    "/legacy": ["text/html; charset=utf-8", legacyPage(widgetHtml, query, toolResult.structuredContent)],
+    // An error result has no structuredContent, and ChatGPT then leaves toolOutput null.
+    "/legacy": ["text/html; charset=utf-8", legacyPage(widgetHtml, query, toolResult.structuredContent ?? null)],
   };
 
   const http: Server = createServer(async (req, res) => {

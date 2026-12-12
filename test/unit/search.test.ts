@@ -39,6 +39,37 @@ describe("hard filters", () => {
     expect(o.homes[0]!.watch_out).toContain("Square footage not stated");
   });
 
+  it("applies year built and days on market, and says so on the card", () => {
+    const base = [
+      listing("new", { yearBuilt: 2015, daysOnMarket: 80 }),
+      listing("old", { yearBuilt: 1962, daysOnMarket: 80 }),
+      listing("fresh", { yearBuilt: 2015, daysOnMarket: 3 }),
+    ];
+    expect(ids(run({ year_built_min: 2000 }, base))).toEqual(["fresh", "new"]);
+    expect(ids(run({ days_on_market_min: 60 }, base))).toEqual(["new", "old"]);
+    expect(ids(run({ year_built_min: 2000, days_on_market_min: 60 }, base))).toEqual(["new"]);
+
+    const o = run({ year_built_min: 2000, days_on_market_min: 60 }, base);
+    expect(o.homes[0]!.matched).toEqual([
+      { field: "year_built_min", label: "Built 2015", status: "met" },
+      { field: "days_on_market_min", label: "Listed 80 days", status: "met" },
+    ]);
+  });
+
+  it("keeps homes with unknown year built, marked not stated", () => {
+    const o = run({ year_built_min: 2000 }, [listing("noyear", { yearBuilt: undefined }), listing("old", { yearBuilt: 1962 })]);
+    expect(ids(o)).toEqual(["noyear"]);
+    expect(o.homes[0]!.watch_out).toContain("Year built not stated");
+    expect(o.homes[0]!.matched).toContainEqual({ field: "year_built_min", label: "built: not stated", status: "not_stated" });
+  });
+
+  it("keeps a stale listing hidden however long it has been on the market", () => {
+    const stale = listing("stale", { daysOnMarket: 90, lastSeenDate: "2026-11-01" });
+    const o = run({ days_on_market_min: 60 }, [stale, listing("seen", { daysOnMarket: 90 })]);
+    expect(ids(o)).toEqual(["seen"]);
+    expect(o.hidden_stale).toBe(1);
+  });
+
   it("excludes a must-have the listing denies, keeps one it doesn't mention", () => {
     const o = run({ must_have: ["garage"] }, [listing("has", { has: ["garage"] }), listing("lacks", { lacks: ["garage"] }), listing("unknown")]);
     expect(ids(o)).toEqual(["has", "unknown"]);
@@ -154,6 +185,20 @@ describe("hard filters", () => {
     const o = run({ commute: [{ to: "my mom's house", max_minutes: 5 }] }, [listing("a")]);
     expect(ids(o)).toEqual(["a"]);
     expect(o.criteria.find((c) => c.field.startsWith("commute"))!.status).toBe("unverified");
+  });
+
+  it("returns each checked commute anchor's place and coordinates, so the map can show it", () => {
+    const ut = ANCHORS.find((a) => a.name === "UT Austin")!;
+    const o = run({ place: "Austin, TX", commute: [{ to: "ut", max_minutes: 30 }] }, [listing("near")]);
+    expect(o.commute_anchors).toEqual([{ name: "UT Austin", short: "UT Austin", lat: ut.lat, lng: ut.lng }]);
+    // A short name is used where the full one is too long for a pin.
+    const stanford = run({ place: "Palo Alto", commute: [{ to: "Stanford", max_minutes: 25 }] }, [listing("pa", { city: "Palo Alto", neighborhood: "Palo Alto", zip: "94301" })]);
+    expect(stanford.commute_anchors[0]).toMatchObject({ name: "Stanford University", short: "Stanford" });
+  });
+
+  it("returns no commute anchor without a commute limit, or when the place is unknown", () => {
+    expect(run({}, [listing("a")]).commute_anchors).toEqual([]);
+    expect(run({ commute: [{ to: "my mom's house", max_minutes: 5 }] }, [listing("a")]).commute_anchors).toEqual([]);
   });
 
   it("skips excluded ids", () => {

@@ -1,9 +1,31 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/mcp", "destination": "/api/mcp" },
-    { "source": "/icon.png", "destination": "/api/icon" },
-    { "source": "/favicon.ico", "destination": "/api/icon" }
+    {
+      "source": "/mcp",
+      "destination": "/api/mcp"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/health"
+    },
+    {
+      "source": "/icon.png",
+      "destination": "/api/icon"
+    },
+    {
+      "source": "/favicon.ico",
+      "destination": "/api/icon"
+    }
   ],
-  "functions": { "api/mcp.ts": { "maxDuration": 10 } }
+  "functions": {
+    "api/mcp.ts": {
+      "maxDuration": 10,
+      "includeFiles": "data/*.json"
+    },
+    "api/health.ts": {
+      "maxDuration": 5,
+      "includeFiles": "data/*.json"
+    }
+  }
 }

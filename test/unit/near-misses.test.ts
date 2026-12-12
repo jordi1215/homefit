@@ -33,8 +33,8 @@ describe("San Mateo: buy under $1.6M, 3+ beds, 25 min to Stanford", () => {
     expect(o.near_misses.length).toBeGreaterThanOrEqual(1);
     expect(o.near_misses.length).toBeLessThanOrEqual(3);
     expect(misses(o)).toEqual([
-      ["sfp-buy-011", ["2 bd (you asked 3+)", "~50 min to Stanford (limit 25)"]],
-      ["sfp-buy-010", ["1 bd (you asked 3+)", "~53 min to Stanford (limit 25)"]],
+      ["sfp-buy-011", ["2 bd (you asked 3+)", "~28 min to Stanford (limit 25)"]],
+      ["sfp-buy-010", ["1 bd (you asked 3+)", "~29 min to Stanford (limit 25)"]],
     ]);
     for (const h of o.near_misses) expect(h.misses.map((m) => m.field)).toEqual(["beds_min", "commute:Stanford"]);
   });
@@ -45,7 +45,7 @@ describe("San Mateo: buy under $1.6M, 3+ beds, 25 min to Stanford", () => {
     expect(o.total_matches).toBe(0);
     for (const h of o.near_misses) expect(h.matched.map((c) => c.field)).not.toContain("beds_min");
     const text = searchSummary(o);
-    expect(text).toContain("Not matches, closest:\n- [sfp-buy-011] 4424 N Claremont St, San Mateo: $1,180,000, 2 bd/1.5 ba. Misses: 2 bd (you asked 3+); ~50 min to Stanford (limit 25).");
+    expect(text).toContain("Not matches, closest:\n- [sfp-buy-011] 4424 N Claremont St, San Mateo: $1,180,000, 2 bd/1.5 ba. Misses: 2 bd (you asked 3+); ~28 min to Stanford (limit 25).");
     expect(text).not.toMatch(/^1\. /m);
   });
 
@@ -57,25 +57,31 @@ describe("San Mateo: buy under $1.6M, 3+ beds, 25 min to Stanford", () => {
       adds: 2,
       args: { mode: "buy", place: "San Mateo", max_price: 1_600_000 },
     });
-    expect(searchSummary(o)).toContain('No single change adds a home. Dropping "3+ beds" and "25 min or less to Stanford University" together would add 2.');
+    expect(searchSummary(o)).toContain('Dropping any one filter adds no homes. Dropping "3+ beds" and "25 min or less to Stanford University" together would add 2.');
   });
 
-  it("says each single change adds nothing, widening the area included, so no suggestion keeps both failed filters", () => {
+  it("says each filter dropped alone adds nothing, and that the wider area adds a home", () => {
     expect(o.single_changes).toEqual({
       drops: [
         { drop: "Price up to $1,600,000", field: "max_price", adds: 0 },
         { drop: "3+ beds", field: "beds_min", adds: 0 },
         { drop: "25 min or less to Stanford University", field: "commute:Stanford", adds: 0 },
       ],
-      wider_area_adds: 0,
+      wider_area_adds: 1,
     });
     expect(searchSummary(o)).toContain(
-      'One change at a time: dropping "Price up to $1,600,000" adds 0; dropping "3+ beds" adds 0; dropping "25 min or less to Stanford University" adds 0; searching covered areas within 15 km too adds 0.',
+      'One change at a time: dropping "Price up to $1,600,000" adds 0; dropping "3+ beds" adds 0; dropping "25 min or less to Stanford University" adds 0; searching covered areas within 15 km too adds 1.',
     );
   });
 
-  it("suggests no nearby area, because none within reach has a match for this ask", () => {
-    expect(o.nearby).toBeUndefined();
+  it("suggests San Carlos, the nearby area with a home that fits the whole ask", () => {
+    expect(o.nearby).toEqual({
+      place: "San Carlos",
+      label: "San Carlos, CA",
+      matches: 1,
+      args: { mode: "buy", place: "San Carlos", max_price: 1_600_000, beds_min: 3, commute: [{ to: "Stanford", max_minutes: 25 }] },
+    });
+    expect(searchSummary(o)).toContain("San Carlos, CA has 1 that fits the same search.");
   });
 
   it("validates against the output schema", () => {
@@ -167,6 +173,25 @@ describe("near misses", () => {
       listing("shown", { baths: 1 }),
     ]);
     expect(o.near_misses).toEqual([]);
+  });
+
+  it("name the year built and the days on market with their numbers, and offer the drop", () => {
+    const o = run({ year_built_min: 2000, days_on_market_min: 60 }, [
+      listing("old", { yearBuilt: 1986, daysOnMarket: 80 }),
+      listing("recent", { yearBuilt: 2015, daysOnMarket: 12 }),
+    ]);
+    expect(o.total_matches).toBe(0);
+    expect(misses(o)).toEqual([
+      ["old", ["Built 1986 (you asked 2000 or later)"]],
+      ["recent", ["Listed 12 days (you asked 60+)"]],
+    ]);
+    // Either drop alone adds the home that fails only the other one.
+    expect(o.single_changes?.drops).toEqual([
+      { drop: "Built 2000 or later", field: "year_built_min", adds: 1 },
+      { drop: "Listed 60+ days", field: "days_on_market_min", adds: 1 },
+    ]);
+    expect(o.relaxation).toMatchObject({ drop: "Built 2000 or later", field: "year_built_min", adds: 1, args: { days_on_market_min: 60 } });
+    expect(o.relaxation?.args.year_built_min).toBeUndefined();
   });
 
   it("name a confirmed missing must-have and a high flood zone", () => {

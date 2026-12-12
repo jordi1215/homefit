@@ -7,14 +7,29 @@ import { createServer as createHttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { compareOutputSchema, detailOutputSchema, searchOutputSchema } from "../../src/core/schemas.js";
-import { defaultSource } from "../../src/data/source.js";
+import { defaultSource, type ListingSource } from "../../src/data/source.js";
+import { createServer } from "../../src/server/mcp.js";
+import { UNEXPECTED_ERROR, type ToolLog } from "../../src/server/telemetry.js";
 import { startServer } from "../../src/server/dev.js";
+import { MAX_BODY_BYTES } from "../../src/server/http.js";
+import healthHandler from "../../api/health.js";
 import iconHandler from "../../api/icon.js";
+import mcpHandler from "../../api/mcp.js";
+import pkg from "../../package.json" with { type: "json" };
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let client: Client;
+
+/**
+ * The server writes one JSON telemetry line per tool call to stdout. Collect
+ * them here rather than let them through: the run stays quiet, and the lines
+ * are the real production output, not an injected test sink.
+ */
+const stdout: string[] = [];
+let realLog: typeof console.log;
 
 const DEMO_QUERY = {
   mode: "rent",
@@ -28,6 +43,8 @@ const DEMO_QUERY = {
 };
 
 beforeAll(async () => {
+  realLog = console.log;
+  console.log = (...args: unknown[]) => void stdout.push(args.map(String).join(" "));
   server = await startServer(0);
   client = new Client({ name: "homefit-test", version: "1.0.0" });
   await client.connect(new StreamableHTTPClientTransport(new URL(server.url)));
@@ -36,6 +53,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await client?.close();
   await server?.close();
+  console.log = realLog;
 });
 
 describe("initialize", () => {
@@ -149,6 +167,9 @@ describe("tools/call", () => {
     expect(Object.keys(schema.properties.near_misses!.items!.properties!)).toEqual(expect.arrayContaining(["id", "address", "price", "matched", "misses"]));
     expect(Object.keys(schema.properties.relaxation!.properties!)).toEqual(["drop", "field", "also", "adds", "args"]);
     expect(Object.keys(schema.properties.nearby!.properties!)).toEqual(["place", "label", "matches", "args"]);
+    // Where each commute limit points, so the widget's map can place it.
+    expect(schema.required).toContain("commute_anchors");
+    expect(Object.keys(schema.properties.commute_anchors!.items!.properties!)).toEqual(["name", "short", "lat", "lng"]);
 
     const query = { mode: "buy", place: "San Mateo", max_price: 1_600_000, beds_min: 3, commute: [{ to: "Stanford", max_minutes: 25 }] };
     const r = await client.callTool({ name: "search_homes", arguments: query });
@@ -157,9 +178,10 @@ describe("tools/call", () => {
     expect(out.near_misses.map((h) => h.id)).toEqual(["sfp-buy-011", "sfp-buy-010"]);
     expect(out.near_misses[0]!.misses).toEqual([
       { field: "beds_min", label: "2 bd (you asked 3+)" },
-      { field: "commute:Stanford", label: "~50 min to Stanford (limit 25)" },
+      { field: "commute:Stanford", label: "~28 min to Stanford (limit 25)" },
     ]);
     expect(out.relaxation?.also?.field).toBe("commute:Stanford");
+    expect(out.commute_anchors).toEqual([{ name: "Stanford University", short: "Stanford", lat: 37.4275, lng: -122.1697 }]);
     const text = (r.content as { type: string; text: string }[])[0]!.text;
     expect(text).toContain("Not matches, closest:");
   });
@@ -182,13 +204,57 @@ describe("tools/call", () => {
   it("returns an error result, not an empty widget, for an uncovered place", async () => {
     const r = await client.callTool({ name: "search_homes", arguments: { mode: "buy", place: "Seattle, WA" } });
     expect(r.isError).toBe(true);
-    expect((r.content as { text: string }[])[0]!.text).toMatch(/Covered areas/);
+    const text = (r.content as { text: string }[])[0]!.text;
+    // What went wrong, where it does work, and what to try instead.
+    expect(text).toMatch(/outside the demo data/);
+    expect(text).toMatch(/Austin, TX and SF Peninsula, CA/);
+    expect(text).toMatch(/Try a city, neighborhood or ZIP/);
     expect(r.structuredContent).toBeUndefined();
+  });
+
+  it("answers no matches with a result, not an error: zero homes is a true answer", async () => {
+    const r = await client.callTool({ name: "search_homes", arguments: { mode: "rent", place: "Austin, TX", max_price: 300 } });
+    expect(r.isError).toBeFalsy();
+    const out = searchOutputSchema.parse(r.structuredContent);
+    expect(out.total_matches).toBe(0);
+    expect(out.homes).toEqual([]);
+    expect(out.relaxation?.adds).toBeGreaterThan(0);
+    expect((r.content as { text: string }[])[0]!.text).toMatch(/^0 matches in Austin, TX/);
   });
 
   it("rejects input outside the schema", async () => {
     const r = await client.callTool({ name: "search_homes", arguments: { mode: "lease", place: "Austin" } });
     expect(r.isError).toBe(true);
+  });
+
+  it("caps the free text an argument may carry, so an error cannot echo an unbounded string", async () => {
+    const { tools } = await client.listTools();
+    const props = tools.find((t) => t.name === "search_homes")!.inputSchema.properties as Record<string, { maxLength?: number; maxItems?: number }>;
+    expect(props.place!.maxLength).toBe(120);
+    expect(props.other_requests!.maxItems).toBe(12);
+
+    const r = await client.callTool({ name: "search_homes", arguments: { mode: "rent", place: "x".repeat(5_000) } });
+    expect(r.isError).toBe(true);
+    const text = (r.content as { text: string }[])[0]!.text;
+    expect(text).toMatch(/at most 120 character/);
+    expect(text.length).toBeLessThan(300);
+  });
+
+  it("compare_homes says when it could not place commute_to, instead of dropping the row in silence", async () => {
+    const r = await client.callTool({ name: "compare_homes", arguments: { ids: ["sfp-buy-001", "sfp-buy-002"], commute_to: "Mars" } });
+    expect(r.isError).toBeFalsy();
+    const out = compareOutputSchema.parse(r.structuredContent);
+    expect(out.commute_note).toMatch(/don't know where "Mars" is/);
+    expect(out.commute_to).toBeUndefined();
+    expect(out.rows.map((x) => x.label).filter((l) => l.startsWith("Drive to"))).toEqual([]);
+    for (const h of out.homes) expect(h.commute).toEqual([]);
+    expect((r.content as { text: string }[])[0]!.text).toMatch(/don't know where "Mars" is/);
+  });
+
+  it("compare_homes refuses one id twice with the same answer as one id", async () => {
+    const r = await client.callTool({ name: "compare_homes", arguments: { ids: ["sfp-buy-001", "sfp-buy-001"] } });
+    expect(r.isError).toBe(true);
+    expect((r.content as { text: string }[])[0]!.text).toMatch(/2 to 4 different home ids/);
   });
 
   it("get_home returns the detail view", async () => {
@@ -244,13 +310,142 @@ describe("tools/call", () => {
 });
 
 describe("http", () => {
+  const post = (body: string) =>
+    fetch(server.url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body });
+
   it("answers GET /mcp with 405 (stateless, no SSE stream)", async () => {
     const res = await fetch(server.url);
     expect(res.status).toBe(405);
   });
 
-  it("serves /health", async () => {
+  it("answers a body that is not JSON with a JSON-RPC parse error, not a 500", async () => {
+    const res = await post("this is not json");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ jsonrpc: "2.0", error: { code: -32700, message: "Parse error. The body of a POST to this endpoint must be JSON-RPC 2.0." }, id: null });
+  });
+
+  it("refuses a body over the cap before parsing it", async () => {
+    const res = await post(JSON.stringify({ pad: "x".repeat(MAX_BODY_BYTES + 1) }));
+    expect(res.status).toBe(413);
+    const body = (await res.json()) as { error: { code: number; message: string } };
+    expect(body.error.code).toBe(-32600);
+    expect(body.error.message).toMatch(/Request too large/);
+  });
+
+  it("answers valid JSON that is not a JSON-RPC message with a parse error", async () => {
+    const res = await post("[1,2,3]");
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe(-32700);
+  });
+
+  it("answers the same way on Vercel, where api/mcp.ts hands the body on", async () => {
+    const vercel = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")) as { rewrites: { source: string; destination: string }[] };
+    expect(vercel.rewrites).toContainEqual({ source: "/mcp", destination: "/api/mcp" });
+
+    const http = createHttpServer(mcpHandler);
+    await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(http.address() as AddressInfo).port}/mcp`;
+    const send = (body: string) => fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body });
+    try {
+      const bad = await send("not json at all");
+      expect(bad.status).toBe(400);
+      expect((await bad.json()).error.code).toBe(-32700);
+
+      // And a real call still works through the same handler.
+      const ok = await send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } }));
+      expect(ok.status).toBe(200);
+      expect((await ok.json()).result.serverInfo.name).toBe("homefit");
+    } finally {
+      await new Promise<void>((resolve) => http.close(() => resolve()));
+    }
+  });
+
+  it("serves /health with the loaded snapshot and the package version", async () => {
     const res = await fetch(server.url.replace("/mcp", "/health"));
-    expect(await res.json()).toEqual({ ok: true });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/json");
+    expect(await res.json()).toEqual({
+      ok: true,
+      data: { kind: defaultSource.kind, asOf: defaultSource.asOf, label: defaultSource.label, listings: defaultSource.all().length },
+      version: pkg.version,
+    });
+    // `kind` is "demo" both when demo data is the point and when a snapshot failed to load; the label separates them.
+    expect(defaultSource.label).toBe("Demo data, not for sale");
+  });
+
+  it("answers /health the same way on Vercel, which vercel.json routes to api/health", async () => {
+    const vercel = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")) as { rewrites: { source: string; destination: string }[] };
+    expect(vercel.rewrites).toContainEqual({ source: "/health", destination: "/api/health" });
+
+    const http = createHttpServer(healthHandler);
+    await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
+    try {
+      const res = await fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}/health`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true, data: { listings: defaultSource.all().length } });
+    } finally {
+      await new Promise<void>((resolve) => http.close(() => resolve()));
+    }
+  });
+});
+
+/**
+ * No handler throws today. If one ever does, the SDK hands the error's own
+ * message to the model, so this pins what the model is told instead.
+ */
+describe("a handler that throws", () => {
+  const broken: ListingSource = {
+    kind: "demo",
+    asOf: "2026-12-09",
+    label: "broken",
+    all: () => {
+      throw new Error("ENOENT: /var/task/data/demo-listings.json");
+    },
+    byId: () => {
+      throw new Error("ENOENT: /var/task/data/demo-listings.json");
+    },
+  };
+
+  it("answers one plain line, logs the kind, and leaks neither the message nor a stack", async () => {
+    const lines: ToolLog[] = [];
+    const errors: unknown[][] = [];
+    const realError = console.error;
+    console.error = (...args: unknown[]) => void errors.push(args);
+    const mcp = createServer(broken, (line) => lines.push(line));
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const c = new Client({ name: "broken-test", version: "1.0.0" });
+    await Promise.all([mcp.connect(serverSide), c.connect(clientSide)]);
+    try {
+      const r = await c.callTool({ name: "search_homes", arguments: { mode: "rent", place: "Austin, TX" } });
+
+      expect(r.isError).toBe(true);
+      expect((r.content as { text: string }[])[0]!.text).toBe(UNEXPECTED_ERROR);
+      expect(JSON.stringify(r)).not.toMatch(/ENOENT|var\/task|at Object/);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({ tool: "search_homes", ok: false, error_kind: "unhandled" });
+      expect(JSON.stringify(lines[0])).not.toMatch(/ENOENT/);
+      // The detail is on stderr, which is where the deployment's logs read it.
+      expect(String(errors[0]?.[1])).toMatch(/ENOENT/);
+    } finally {
+      console.error = realError;
+      await c.close();
+      await mcp.close();
+    }
+  });
+});
+
+describe("telemetry", () => {
+  it("writes one JSON line per tool call, and no text from the input", async () => {
+    const needle = "Qzzyx7Needle";
+    const before = stdout.length;
+
+    await client.callTool({ name: "search_homes", arguments: { ...DEMO_QUERY, place: `Zilker ${needle}` } });
+
+    const written = stdout.slice(before);
+    expect(written).toHaveLength(1);
+    expect(JSON.parse(written[0]!)).toMatchObject({ event: "tool_call", tool: "search_homes", ok: true, mode: "rent", metro: "austin" });
+    expect(written[0]).not.toContain(needle);
+    expect(written[0]).not.toContain("natural light");
   });
 });

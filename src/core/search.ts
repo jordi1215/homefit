@@ -1,6 +1,17 @@
+import { askedFact, descriptionNote, DESCRIPTION_SOURCE, statedFact } from "../data/extract.js";
 import { findAnchor, haversineKm, NEIGHBORHOODS, type Anchor } from "../data/places.js";
-import { defaultSource, type ListingSource } from "../data/source.js";
-import { notStatedWatch, SQFT_NOT_STATED, TAG_LABELS, TAG_SHORT, type Listing, type Tag } from "../types.js";
+import { dataInfo, defaultSource, type ListingSource } from "../data/source.js";
+import {
+  DESCRIPTION_FACT_LABELS,
+  notStatedWatch,
+  SQFT_NOT_STATED,
+  TAG_LABELS,
+  TAG_SHORT,
+  YEAR_BUILT_NOT_STATED,
+  type DescriptionOnlyFact,
+  type Listing,
+  type Tag,
+} from "../types.js";
 import { estimateMonthly } from "./monthly.js";
 import { resolvePlace } from "./place.js";
 import { classifyRequest } from "./requests.js";
@@ -8,11 +19,13 @@ import { knownSearchInput, unknownSearchKeys, type Criterion, type HomeCard, typ
 
 export const DEFAULT_LIMIT = 6;
 export const STALE_DAYS = 14;
-const ROAD_FACTOR = 1.35;
-const AVG_KMH = 35;
-const START_MIN = 4;
-
-export const DEMO_LABEL = "Demo data, not for sale";
+// Calibrated against typical drive times between real city pairs (see test/unit/commute.test.ts):
+// roads run about 1.3x the straight line, the first few km are surface streets, the rest is freeway.
+const ROAD_FACTOR = 1.3;
+const START_MIN = 3;
+const LOCAL_KM = 5;
+const LOCAL_KMH = 30;
+const FREEWAY_KMH = 85;
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const priceLabel = (l: { mode: string; price: number }) => (l.mode === "rent" ? `${usd(l.price)}/mo` : usd(l.price));
@@ -20,7 +33,8 @@ const priceLabel = (l: { mode: string; price: number }) => (l.mode === "rent" ? 
 /** Drive minutes from straight-line distance. Marked as an estimate everywhere it shows. */
 export function commuteMinutes(l: { lat: number; lng: number }, a: Anchor): number {
   const km = haversineKm(l.lat, l.lng, a.lat, a.lng) * ROAD_FACTOR;
-  return Math.round(START_MIN + (km / AVG_KMH) * 60);
+  const local = Math.min(km, LOCAL_KM);
+  return Math.round(START_MIN + (local / LOCAL_KMH) * 60 + ((km - local) / FREEWAY_KMH) * 60);
 }
 
 export function isStale(l: Listing, asOf: string): boolean {
@@ -93,6 +107,8 @@ interface Plan {
   /** Tags that must hold (from must_have and pets), with their criterion field; unknown stays in unless must_have_strict. */
   required: { tag: Tag; field: string }[];
   anchors: { anchor: Anchor; max: number; field: string }[];
+  /** Free-text asks answered out of listing description text: the fact each one asks for, and the value it asks for. */
+  asked: { field: string; ask: string; label: string; fact: DescriptionOnlyFact; value: boolean }[];
 }
 
 /** What a near miss says when the listing confirms it lacks a must-have. */
@@ -131,11 +147,18 @@ function petTag(p: "dog" | "cat"): Tag {
   return p === "dog" ? "dog_ok" : "cat_ok";
 }
 
-function plan(input: SearchInput, place: { label: string; status: "applied" | "approximated"; note?: string }): Plan {
+/**
+ * The plan for one search: the filters to run, the receipt, and what each home
+ * is checked against. `describes` says whether the listings being searched carry
+ * description text, which is what decides whether a free-text ask can be read
+ * out of one or comes back as not checked.
+ */
+function plan(input: SearchInput, place: { label: string; status: "applied" | "approximated"; note?: string }, describes = false): Plan {
   const filters: Filter[] = [];
   const criteria: Criterion[] = [];
   const required: Plan["required"] = [];
   const anchors: Plan["anchors"] = [];
+  const asked: Plan["asked"] = [];
   const rent = input.mode === "rent";
   const strict = input.must_have_strict === true;
 
@@ -221,6 +244,39 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
       drop: (i) => without(i, "sqft_min"),
     });
     criteria.push({ field: "sqft_min", ask, kind: "hard", status: "applied", note: "Homes that don't list square footage stay in, marked not stated." });
+  }
+
+  if (input.year_built_min !== undefined) {
+    const min = input.year_built_min;
+    const ask = `Built ${min} or later`;
+    filters.push({
+      field: "year_built_min",
+      label: ask,
+      test: (l) => l.yearBuilt === undefined || l.yearBuilt >= min,
+      // Only a home that failed the test gets here, so it has a year. A decade off is a whole step.
+      miss: (l) => ({ label: `Built ${l.yearBuilt!} (you asked ${min} or later)`, off: (min - l.yearBuilt!) / 10 }),
+      drop: (i) => without(i, "year_built_min"),
+    });
+    criteria.push({ field: "year_built_min", ask, kind: "hard", status: "applied", note: "Homes that don't list a year built stay in, marked not stated." });
+  }
+
+  if (input.days_on_market_min !== undefined) {
+    const min = input.days_on_market_min;
+    const ask = `Listed ${min}+ days`;
+    filters.push({
+      field: "days_on_market_min",
+      label: ask,
+      test: (l) => l.daysOnMarket >= min,
+      miss: (l) => ({ label: `Listed ${l.daysOnMarket} days (you asked ${min}+)`, off: (min - l.daysOnMarket) / min / 0.1 }),
+      drop: (i) => without(i, "days_on_market_min"),
+    });
+    criteria.push({
+      field: "days_on_market_min",
+      ask,
+      kind: "hard",
+      status: "applied",
+      note: `Days on the market, not freshness: a listing not seen in ${STALE_DAYS}+ days is still hidden as stale.`,
+    });
   }
 
   if (input.property_types?.length) {
@@ -361,13 +417,27 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
   }
 
   for (const text of input.other_requests ?? []) {
+    const field = `other_requests:${text}`;
     const v = classifyRequest(text);
-    criteria.push({ field: `other_requests:${text}`, ask: text, kind: v.kind, status: v.kind, note: v.note });
+    // A fair-housing decline is never read from a description, whatever words it uses.
+    const want = v.kind === "declined" || !describes ? undefined : askedFact(text);
+    if (want) {
+      asked.push({ field, ask: text, label: DESCRIPTION_FACT_LABELS[want.fact], fact: want.fact, value: want.value });
+      criteria.push({
+        field,
+        ask: text,
+        kind: "soft",
+        status: "approximated",
+        note: "Read from the listing description where one states it, not from a structured field: it ranks homes rather than filtering them, and a listing that doesn't mention it may still have it.",
+      });
+      continue;
+    }
+    criteria.push({ field, ask: text, kind: v.kind, status: v.kind, note: v.note });
   }
 
   for (const key of unknownSearchKeys(input)) criteria.push(unknownKey(key, (input as Record<string, unknown>)[key]));
 
-  return { filters, criteria, required, anchors };
+  return { filters, criteria, required, anchors, asked };
 }
 
 function score(l: Listing, input: SearchInput, p: Plan): number {
@@ -377,6 +447,9 @@ function score(l: Listing, input: SearchInput, p: Plan): number {
     s += st === "yes" ? 3 : st === "no" ? -1 : 0;
   }
   for (const { tag } of p.required) s += tagState(l, tag) === "yes" ? 1 : -2;
+  // Prose the user asked about, worth less than a nice-to-have tag: a tag is a
+  // field a source confirmed, this is a sentence someone wrote to sell a home.
+  for (const a of p.asked) if (statedFact(l, a.fact)?.value === a.value) s += 1;
   if (input.max_price) s += 2 * (1 - l.price / input.max_price);
   for (const { anchor, max } of p.anchors) s -= commuteMinutes(l, anchor) / max;
   if (l.flood.status === "ok" && l.flood.value.high_risk) s -= 1;
@@ -406,8 +479,9 @@ function shortUsd(n: number): string {
 /**
  * Up to 4 "why it matched" chips for one home, from the criteria it was
  * filtered on. Order: price vs cap, beds, must-haves (not stated first, so a
- * gap is never the chip that gets cut), commute, then the rest. A card with
- * fewer than 2 gets plain facts so it never shows an empty row.
+ * gap is never the chip that gets cut), commute, what the description answered,
+ * then the rest. A card with fewer than 2 gets plain facts so it never shows an
+ * empty row.
  */
 function matchChips(l: Listing, input: SearchInput, p: Plan, omit: ReadonlySet<string> = new Set()): MatchChip[] {
   const chips: MatchChip[] = [];
@@ -432,6 +506,8 @@ function matchChips(l: Listing, input: SearchInput, p: Plan, omit: ReadonlySet<s
     met(field, named.length <= CHIP_MAX_LEN ? named : `~${min} min drive`);
   }
 
+  for (const a of p.asked) if (statedFact(l, a.fact)?.value === a.value) met(a.field, a.label);
+
   if (input.max_price !== undefined && input.max_monthly_cost !== undefined && !rent) {
     met("max_monthly_cost", `~${shortUsd(monthly)}/mo ≤ ${shortUsd(input.max_monthly_cost)}`);
   }
@@ -440,6 +516,11 @@ function matchChips(l: Listing, input: SearchInput, p: Plan, omit: ReadonlySet<s
     if (l.sqft === undefined) chips.push({ field: "sqft_min", label: "sq ft: not stated", status: "not_stated" });
     else met("sqft_min", `${l.sqft.toLocaleString("en-US")} sq ft`);
   }
+  if (input.year_built_min !== undefined) {
+    if (l.yearBuilt === undefined) chips.push({ field: "year_built_min", label: "built: not stated", status: "not_stated" });
+    else met("year_built_min", `Built ${l.yearBuilt}`);
+  }
+  if (input.days_on_market_min !== undefined) met("days_on_market_min", `Listed ${l.daysOnMarket} days`);
   if (input.property_types?.length) met("property_types", l.propertyType[0]!.toUpperCase() + l.propertyType.slice(1));
   if (input.avoid_flood_zone) {
     if (l.flood.status === "ok") met("avoid_flood_zone", `Flood: ${l.flood.value.zone}`);
@@ -468,7 +549,7 @@ function matchChips(l: Listing, input: SearchInput, p: Plan, omit: ReadonlySet<s
  * claims a match, and the filter's label comes back in `misses`.
  */
 export function matchAgainst(l: Listing, input: SearchInput): { matched: MatchChip[]; misses: string[] } {
-  const p = plan(input, { label: input.place, status: "applied" });
+  const p = plan(input, { label: input.place, status: "applied" }, l.description !== undefined);
   const failed = p.filters.filter((f) => f.field !== "exclude_ids" && !f.test(l));
   return { matched: matchChips(l, input, p, new Set(failed.map((f) => f.field))), misses: failed.map((f) => f.label) };
 }
@@ -479,8 +560,14 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
 
   for (const { tag } of p.required) {
     const st = tagState(l, tag);
-    if (st === "yes") why.push(`${TAG_LABELS[tag]} (listed)`);
+    if (st === "yes") why.push(`${TAG_LABELS[tag]} ${descriptionNote(l, tag) ?? "(listed)"}`);
     else watch.push(notStatedWatch(tag));
+  }
+  for (const a of p.asked) {
+    const f = statedFact(l, a.fact);
+    if (!f) continue;
+    if (f.value === a.value) why.push(`${a.label} (${DESCRIPTION_SOURCE}: "${f.evidence}")`);
+    else watch.push(`"${a.ask}": the listing description says "${f.evidence}"`);
   }
   for (const tag of input.nice_to_have ?? []) {
     const st = tagState(l, tag);
@@ -505,6 +592,7 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
   }
 
   if (input.sqft_min !== undefined && l.sqft === undefined) watch.push(SQFT_NOT_STATED);
+  if (input.year_built_min !== undefined && l.yearBuilt === undefined) watch.push(YEAR_BUILT_NOT_STATED);
   if (l.mode === "buy" && (l.hoaMonthly ?? 0) >= 250) watch.push(`HOA ${usd(l.hoaMonthly!)}/mo`);
   if (l.daysOnMarket > 60) watch.push(`On the market ${l.daysOnMarket} days: ask why`);
   if (l.daysOnMarket <= 7) why.push(`New: listed ${l.daysOnMarket} day${l.daysOnMarket === 1 ? "" : "s"} ago`);
@@ -548,8 +636,10 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
   if (!place.ok) return { ok: false, message: place.message };
 
   const echo = knownSearchInput(input);
-  const p = plan(input, place);
   const pool = source.all().filter((l) => l.mode === input.mode && place.test(l));
+  // A free-text ask is only read out of a description where the listings have
+  // one. On data that carries no text, every such ask stays not checked.
+  const p = plan(input, place, pool.some((l) => l.description !== undefined));
   const fresh = pool.filter((l) => !isStale(l, source.asOf));
   const passesAll = (l: Listing, skip: Filter[] = []) => passes(p.filters, l, skip);
 
@@ -595,7 +685,8 @@ export function searchHomes(input: SearchInput, source: ListingSource = defaultS
       nearby,
       near_misses,
       single_changes,
-      data: { kind: source.kind, asOf: source.asOf, label: source.kind === "demo" ? DEMO_LABEL : "Listing data" },
+      commute_anchors: p.anchors.map(({ anchor }) => ({ name: anchor.name, short: anchor.short ?? anchor.name, lat: anchor.lat, lng: anchor.lng })),
+      data: dataInfo(source),
       echo,
     },
   };
@@ -708,7 +799,7 @@ export function searchSummary(o: SearchOutput): string {
   }
   if (o.relaxation) {
     const r = o.relaxation;
-    if (r.also) lines.push(`No single change adds a home. Dropping "${r.drop}" and "${r.also.drop}" together would add ${r.adds}.`);
+    if (r.also) lines.push(`Dropping any one filter adds no homes. Dropping "${r.drop}" and "${r.also.drop}" together would add ${r.adds}.`);
     else lines.push(`${r.field === STRICT ? "Allowing homes that don't say" : `Dropping "${r.drop}"`} would add ${r.adds}.`);
   }
   if (o.nearby) lines.push(`${o.nearby.label} has ${o.nearby.matches} that fit${o.nearby.matches === 1 ? "s" : ""} the same search.`);

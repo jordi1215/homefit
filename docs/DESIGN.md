@@ -34,7 +34,7 @@ Pass 1 shipped the legacy Apps SDK shape (`text/html+skybridge`, `openai/outputT
 1. One product promise: **every criterion accounted for**. Each search returns a receipt that marks each ask as applied, approximated, unverified or declined. Each card says why it fits and what to watch out for.
 2. Four tools, all read-only and login-free: `search_homes`, `get_home`, `compare_homes`, `estimate_monthly_cost`.
 3. One widget resource with three views (results, detail, compare). The search tool renders the widget itself, so a search is one tool call, not two.
-4. Results show inline as a card list. Fullscreen adds a pin map beside the list.
+4. Results show inline as a short price-pin map over a card list. Fullscreen makes the map tall and puts it beside the list.
 5. Listings come from a committed mock snapshot behind a `ListingSource` interface. No account or key is needed. A RentCast adapter can plug into the same interface later. Mock data is labelled as demo on every card.
 6. Checks that run without keys: itemized monthly cost, FEMA flood zone (queried once at build, cached), distance-based commute estimate.
 7. No server-side LLM, database or embeddings. ChatGPT parses the request into the tool schema, and the server filters, ranks and explains with plain code.
@@ -77,6 +77,8 @@ Demo listings are synthetic, so "never invent listings" holds only if the label 
 
 Risk, accepted by Jordi: the brief says "finds US homes", and a grader may read mock data as a miss. The README states the choice and the tradeoff on its first screen, and shows the `ListingSource` seam where a licensed feed plugs in.
 
+Where the data goes after this: [`REAL-DATA-PLAN.md`](REAL-DATA-PLAN.md), a first-party pipeline built from county parcel records and property-management feeds, with the MLS for sale listings.
+
 ### Data shape
 
 ```ts
@@ -103,7 +105,7 @@ interface Listing {
 
 An absent tag is unknown. A hard `must_have` on an unknown tag does not exclude the home. The home stays in the results with a grey "not stated" chip. This matches Branch's rule that an unchecked criterion never hard-filters. The exception is `must_have_strict: true`, which the user asks for ("only show homes that confirm it", or the widget's "not stated" chip): then an unknown must-have or pet tag excludes the home, and the receipt says "confirmed only".
 
-Freshness rule (the HiringCafe signal): hide listings whose `lastSeenDate` is older than 14 days and report the count as `hidden_stale`.
+Freshness rule (the HiringCafe signal): hide listings whose `lastSeenDate` is older than 14 days and report the count as `hidden_stale`. `days_on_market_min` is a different question (how long a home has been for sale, which a buyer uses as a negotiation signal), so it never un-hides a stale listing: the freshness cut runs first.
 
 ## 4. MCP tools
 
@@ -118,6 +120,8 @@ input {
   max_price?: number;                  // rent per month, or list price
   max_monthly_cost?: number;           // buy only: payment, tax, insurance, HOA
   beds_min?: number; baths_min?: number; sqft_min?: number;
+  year_built_min?: number;             // built in or after this year; an unknown year stays in
+  days_on_market_min?: number;         // listed at least this many days (a negotiation signal)
   property_types?: ("house"|"condo"|"townhouse"|"apartment")[];
   must_have?: Tag[];                   // hard
   must_have_strict?: boolean;          // default false: unknown must_have/pets tags exclude
@@ -154,7 +158,7 @@ _meta { ui: { resourceUri: "ui://homefit/app.html" }, "ui/*": heavy fields for t
 - `why_match` and `watch_out` come from templates over checked fields. A line exists only if a field backs it. Example: `Flood zone X, minimal risk (FEMA, checked Dec 9)`.
 - No search ends in a dead end. When 0-2 homes match, the result carries up to three ways forward, each only when the data backs it:
   - `relaxation` drops each hard filter once, counts the matches it gains, and returns the best one. If no single drop adds a home, it tries every pair and returns the best pair, with the second filter in `also` ("drop 3+ beds and the Stanford limit: adds 2"). `args` is the search with those criteria removed, ready to re-run. Absent when no drop of one or two filters adds a home.
-  - `near_misses`: up to 3 homes from the same place that fail one or two hard filters, fewest misses first, then the smallest total shortfall (price and commute by how far over in tenths of the limit, beds by the count short, a confirmed missing must-have as one step). Each names exactly what it misses, with numbers: "2 bd (you asked 3+)", "$1.18M, $80K over", "~50 min to Stanford (limit 25)", "Listing says no garage". They are never in `homes` or `total_matches`. Homes already shown (`exclude_ids`), stale homes and homes failing three or more filters are left out.
+  - `near_misses`: up to 3 homes from the same place that fail one or two hard filters, fewest misses first, then the smallest total shortfall (price and commute by how far over in tenths of the limit, beds by the count short, a confirmed missing must-have as one step). Each names exactly what it misses, with numbers: "2 bd (you asked 3+)", "$1.18M, $80K over", "~28 min to Stanford (limit 25)", "Listing says no garage". They are never in `homes` or `total_matches`. Homes already shown (`exclude_ids`), stale homes and homes failing three or more filters are left out.
   - `nearby`: the nearest covered neighborhood within 15 km of the searched place, not already inside it, where the same search has more matches than here, e.g. "Menlo Park, CA has 2 that fit the same search". Absent when no such area exists, or when the place is a whole metro.
 - The text output adds the pair drop, the nearby line, and the near misses under "Not matches, closest:", one line each with their misses.
 - Unknown top-level arguments (a nested `criteria` object, `yard` for `fenced_yard`) are not rejected and not dropped silently. Each gets a receipt line with status `unsupported`, field `unknown:<key>`, and a note saying it was not applied, with a hint where one fits. The text output lists them as "Ignored, not search_homes fields". `echo` and the suggested `args` carry only known fields.
@@ -196,7 +200,7 @@ This section decides the grade, so it gets the most care.
 - **Detail view** replaces the list in place, with a back button. It calls `get_home` and posts `ui/update-model-context` so the model knows which home is open.
 - **Compare view.** One column per home, numbered #1 to #4: address, verdict, monthly cost, drive times, the card's why-matched chips (not tappable here), misses, what it gives up and the demo label. Columns sit side by side on wide screens and stack under about 480 px; text wraps and nothing is clipped. The side-by-side rows follow as a table headed #1, #2, … that scrolls sideways inside its own box when narrow. "Compare top N" and "Compare selected" call `compare_homes` over `tools/call` with the search's `echo` as `criteria`. Once the result is back they post `ui/update-model-context` with its text summary and `{ compare: ids }`, or say the compare failed. A host that can't call tools gets the request as a chat message instead.
 - **Compare follow-ups** use `ui/message`, styled like the results row: "Tour-ready checklist for #1" sends "Make a tour-ready checklist for <address> (<id>): what to check in person and what to ask before applying." (before making an offer, for a sale), plus any criteria the listing doesn't confirm. "Show more like #2" sends "Show more homes like <address> (<id>): <beds> <type> in <neighborhood>, <city>, <monthly>/mo, with <up to two confirmed features>."
-- **Fullscreen.** `ui/request-display-mode` expands to list plus SVG pin map. Pin and card highlight each other. Prices sit on the pins.
+- **Pin map.** One tile-free SVG, drawn from each home's lat/lng into a box the caller sizes, so the inline and fullscreen maps share the projection and the overlap pass. Inline it is 140-180 px tall and sits over the cards; `ui/request-display-mode` expands it to a tall map beside the list. A short price sits on each pin, pin and card highlight each other by pointer, tap and keyboard, and each pin is a focusable button named "<address>, <price>". A pin moved off its spot keeps a dot and a line back to it. Each checked commute limit gets a dashed anchor mark from `commute_anchors`. The map hides itself when nothing matched or no home has coordinates.
 - **Follow-up buttons** use `ui/message`: "Show cheaper", "Why was this left out?". Each sends a plain sentence as if the user typed it. "Compare top N" and "Compare selected" open the compare view directly (see above).
 - **Relax and nearby buttons** ("Drop the “2+ beds” filter", "Drop 3+ beds and the Stanford limit", "Search Menlo Park (2 fit)") re-run `search_homes` over `tools/call` with the result's `args`, replace the list with the new result, and then post `ui/update-model-context` with the tool's text summary and `{ total_matches, shown, criteria }`, so the model's next turn sees the new result, not the one it got from its own call. If the re-run fails, the context says so and the old list stays. A host that can't call tools gets a plain sentence as `ui/message` instead.
 - **Close, but not a match.** When the result has near misses, a section with that title sits under the cards, or in place of the empty state when nothing matches. Each near miss is a dashed, flat card with no Compare box, and each miss is a red "✗" chip with the numbers. With no matches, the compare and map bar is hidden. Readable at 400 px: one column, chips wrap.
@@ -244,6 +248,11 @@ This section decides the grade, so it gets the most care.
 **MCP Inspector** (local, this is the hands-on check tonight): connect to `/mcp`, list tools, run the 28-query bank inputs by hand for a sample of 6, and read the raw `structuredContent` and `_meta`.
 
 **Later, if a ChatGPT or Claude workspace is available:** 12 golden prompts (direct, indirect, negative) scored on "tool called when expected". Log results in a table. Change one metadata field at a time and rerun, as Slides 19 advise. This is not a gate for the first submission, and the README says it was not run.
+
+**Added after this plan was written** (passes 10 to 18; the README's test table summarizes these three levels):
+- Unit: commute estimates against six real city pairs (`commute.test.ts`), the one telemetry line per call including a guard that no input text reaches it (`telemetry.test.ts`), the RentCast mapping and its call cap (`rentcast.test.ts`), and a check that the committed demo data and widget bundle match their generators (`generated.test.ts`).
+- Integration: `/health` on the local server and through `api/health.ts`, and a real tool call writing exactly one log line to stdout.
+- Widget: the `ui/initialize` handshake, inline first render and frame sizing, the inline price-pin map as well as the fullscreen one (price labels, pin-to-card highlighting from pointer and keyboard, the commute anchor), `ui/update-model-context`, compare over `ui/message`, the `window.openai` legacy fallback, and `conversation.test.ts`, a five-turn conversation (search, strict re-run, cheaper, compare, tour checklist) that checks the criteria carry over.
 
 Done means `npm test` is green at all automated levels and an Inspector run of the demo script matches the widget harness output. The widget's behavior inside real ChatGPT stays unverified until someone runs it there.
 
