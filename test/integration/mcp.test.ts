@@ -75,11 +75,19 @@ describe("initialize", () => {
       const res = await fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}${path}`);
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("image/png");
+      // Loadable from another origin, including a page that isolates itself.
+      expect(res.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
+      expect(res.headers.get("access-control-allow-origin")).toBe("*");
       const png = Buffer.from(await res.arrayBuffer());
+      expect(res.headers.get("content-length")).toBe(String(png.length));
       expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
       // IHDR width and height.
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([128, 128]);
       expect(png.length).toBeLessThan(8 * 1024);
+
+      const head = await fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}${path}`, { method: "HEAD" });
+      expect(head.status).toBe(200);
+      expect(head.headers.get("content-type")).toBe("image/png");
     } finally {
       await new Promise<void>((resolve) => http.close(() => resolve()));
     }

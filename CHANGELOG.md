@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- pass 25: the app icon in ChatGPT.
+  - **Why.** In ChatGPT the homefit chip in every chat showed a broken-image icon. The server does advertise one: `initialize` names `https://homefit-theta.vercel.app/icon.png` as a 128 px PNG, and that URL opens fine on its own.
+  - **What.** The icon now carries `Cross-Origin-Resource-Policy: cross-origin`, which a page that isolates itself (Cross-Origin-Embedder-Policy) needs before it shows an image from another origin, plus `Content-Length`, `nosniff` and a HEAD answer. That header was the one gap left between the icon and what a working ChatGPT connector serves; ChatGPT's own headers can't be read from here, so it is the likely cause, not a proven one. `npm run verify:live` now fetches every icon `initialize` advertises and checks the status, type, size and that header.
+  - **Checks.** `npm run typecheck` clean. Unit and integration: 333 of 333, the icon test now checking the new headers and HEAD.
+
 - pass 24: ChatGPT kept the old widget, and a check of the deployment that needs no ChatGPT.
   - **Why.** After pass 23 deployed, Jordi's Cupertino search in ChatGPT returned the new data (21 matches, one "Dogs allowed" chip) inside the old widget: the "relative spots, no streets" caption and no "no photo" label, both gone from the served code. `/health` showed the deploy was live, so ChatGPT was showing a template it had cached under the unchanged `ui://homefit/app.html`. The same search showed 10301 Alpine Dr Apt 3, a 2 bed at $2,800, as 6,616 sq ft.
   - **What.** The widget's URI carries a 12-character hash of the built HTML (`src/widget/version.ts`), so every widget change is a new URI, and `/health` names it. The resource declares the tile host in ChatGPT's own `openai/widgetCSP` (and `openai/widgetPrefersBorder`) as well as `_meta.ui.csp`. A rental whose rent per square foot is under a quarter of its metro's median loses its size, which is then neither shown nor matched, and its card says what was listed and to check both numbers: 7 of 1,487 rentals in the snapshot, Alpine Dr among them. `npm run verify:live` checks a server end to end: `/health`, the tools, the template and its CSP keys, a Cupertino search, and the template rendered in Chromium under the CSP it declares with real tiles; the harness takes `mcpUrl` and `csp` for it.
