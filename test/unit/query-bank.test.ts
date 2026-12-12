@@ -93,7 +93,7 @@ describe("query bank", () => {
   it("#28 any house in the US under $50k: outside coverage, says where it does work", () => {
     const r = searchHomes({ mode: "buy", place: "United States", max_price: 50_000, beds_min: 4, other_requests: ["no work needed"] });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/Covered areas: Austin, TX and SF Peninsula, CA/);
+    if (!r.ok) expect(r.message).toMatch(/Covered areas: Austin, TX; SF Peninsula, CA; South Bay, CA/);
   });
 
   it("an out-of-coverage city (Baltimore) gets the same helpful error", () => {

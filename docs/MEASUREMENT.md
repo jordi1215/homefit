@@ -19,7 +19,7 @@ A search looks like this:
 |---|---|
 | `tool`, `ok`, `error_kind` | Which tool ran and whether it answered. `error_kind` is one of `place_not_covered`, `not_found`, `bad_ids`, `unhandled`. |
 | `duration_ms` | Latency of the handler itself. |
-| `mode`, `metro` | Rent against buy, and which covered area. `metro` is `austin`, `sf_peninsula` or `unresolved`. |
+| `mode`, `metro` | Rent against buy, and which covered area. `metro` is `austin`, `sf_peninsula`, `south_bay` or `unresolved`. |
 | `filters` | Which filter categories the model set, by field name, in schema order. |
 | `must_have`, `nice_to_have` | The tags asked for, from the fixed tag enum. Says which features people actually want. |
 | `shown`, `total_matches`, `zero_result` | How many homes matched and how many the widget got. |

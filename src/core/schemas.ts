@@ -25,7 +25,7 @@ export const searchInputShape = {
     .min(1)
     .max(PLACE_MAX)
     .describe(
-      'Where to search: a city, neighborhood, ZIP, or "near <landmark>". Examples: "Austin, TX", "Zilker", "78704", "near Caltrain Menlo Park". Covered: Austin TX and the SF Peninsula.',
+      'Where to search: a city, neighborhood, ZIP, or "near <landmark>". Examples: "Austin, TX", "Zilker", "78704", "near Caltrain Menlo Park". Covered: Austin TX, the SF Peninsula, and with real data the South Bay around Cupertino.',
     ),
   max_price: z.number().positive().optional().describe("Monthly rent cap (rent) or list price cap (buy), USD."),
   max_monthly_cost: z
@@ -129,6 +129,7 @@ export const homeCardSchema = z.object({
   beds: z.number(),
   baths: z.number(),
   sqft: z.number().optional(),
+  yearBuilt: z.number().optional().describe("Year built, when the listing gives it."),
   lat: z.number(),
   lng: z.number(),
   daysOnMarket: z.number(),

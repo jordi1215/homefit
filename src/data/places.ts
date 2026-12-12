@@ -58,6 +58,16 @@ export const METROS: Record<MetroId, Metro> = {
     propertyTaxRate: 0.0115,
     insuranceRate: 0.0028,
   },
+  // Real listings only: the demo generator covers Austin and the Peninsula.
+  south_bay: {
+    id: "south_bay",
+    label: "South Bay, CA",
+    aliases: ["south bay", "santa clara county", "san jose area", "cupertino area"],
+    state: "CA",
+    baseRent: [2300, 2850, 3650, 4900, 6300, 7600],
+    propertyTaxRate: 0.0118,
+    insuranceRate: 0.0028,
+  },
 };
 
 const n = (
@@ -114,6 +124,14 @@ export const NEIGHBORHOODS: Neighborhood[] = [
   n("Belmont", [], "Belmont", "94002", "sf_peninsula", 37.5205, -122.2765, ["Ralston Ave", "Hill St", "Carlmont Dr", "Alameda de las Pulgas"], 1080, 1.0, 0.05, 1945, 2020),
   n("Daly City", ["westlake"], "Daly City", "94015", "sf_peninsula", 37.6885, -122.4705, ["Westlake Ave", "Skyline Blvd", "Southgate Ave", "Lake Merced Blvd"], 780, 0.85, 0.0, 1945, 2015),
   n("South San Francisco", ["south city", "ssf"], "South San Francisco", "94080", "sf_peninsula", 37.6555, -122.4085, ["Grand Ave", "Linden Ave", "Spruce Ave", "Orange Ave"], 740, 0.85, 0.15, 1940, 2024),
+  // South Bay: real listings only, no demo homes. Centers are real.
+  n("Cupertino", ["monta vista", "rancho rinconada"], "Cupertino", "95014", "south_bay", 37.323, -122.0322, ["Stevens Creek Blvd", "De Anza Blvd", "Bubb Rd", "Homestead Rd"], 1500, 1.15, 0.0, 1955, 2022),
+  n("Sunnyvale", ["downtown sunnyvale", "murphy avenue"], "Sunnyvale", "94086", "south_bay", 37.3688, -122.0363, ["Murphy Ave", "Mathilda Ave", "Evelyn Ave", "Washington Ave"], 1300, 1.1, 0.05, 1950, 2024),
+  n("Santa Clara", [], "Santa Clara", "95050", "south_bay", 37.3541, -121.9552, ["El Camino Real", "Homestead Rd", "Lafayette St", "Benton St"], 1050, 1.0, 0.05, 1950, 2024),
+  n("Willow Glen", [], "San Jose", "95125", "south_bay", 37.301, -121.899, ["Lincoln Ave", "Minnesota Ave", "Bird Ave", "Willow St"], 900, 0.95, 0.1, 1925, 2020),
+  n("Downtown San Jose", ["sofa district"], "San Jose", "95113", "south_bay", 37.3337, -121.8907, ["Santa Clara St", "San Fernando St", "1st St", "2nd St"], 750, 0.95, 0.05, 1960, 2024),
+  n("Campbell", [], "Campbell", "95008", "south_bay", 37.2872, -121.95, ["Campbell Ave", "Winchester Blvd", "Hamilton Ave", "Union Ave"], 1000, 1.0, 0.05, 1950, 2020),
+  n("Saratoga", [], "Saratoga", "95070", "south_bay", 37.2638, -122.023, ["Saratoga Ave", "Big Basin Way", "Prospect Rd", "Fruitvale Ave"], 1500, 1.2, 0.0, 1950, 2020),
 ];
 
 /** Named places used for commutes and "near X". */
@@ -155,6 +173,12 @@ export const ANCHORS: Anchor[] = [
   a("SFO", ["sfo", "san francisco airport", "sf airport"], "sf_peninsula", 37.6213, -122.379),
   a("Downtown San Francisco", ["downtown sf", "downtown san francisco", "salesforce tower", "fidi", "financial district"], "sf_peninsula", 37.7897, -122.3972, "Downtown SF"),
   a("Oracle (Redwood Shores)", ["oracle", "redwood shores"], "sf_peninsula", 37.5299, -122.2655, "Oracle"),
+  a("Apple Park (Cupertino)", ["apple park", "apple", "apple cupertino", "apple hq", "infinite loop"], "south_bay", 37.3349, -122.009, "Apple Park"),
+  a("De Anza College", ["de anza", "de anza college"], "south_bay", 37.3196, -122.0451, "De Anza"),
+  a("Caltrain Sunnyvale", ["caltrain sunnyvale", "sunnyvale caltrain", "sunnyvale station"], "south_bay", 37.3784, -122.0308, "Caltrain"),
+  a("NVIDIA (Santa Clara)", ["nvidia", "nvidia hq"], "south_bay", 37.3708, -121.9637, "NVIDIA"),
+  a("Downtown San Jose", ["downtown sj", "san jose downtown", "diridon", "san jose diridon"], "south_bay", 37.3337, -121.8907, "Downtown SJ"),
+  a("San Jose airport (SJC)", ["sjc", "san jose airport", "mineta airport"], "south_bay", 37.3639, -121.9289, "SJC"),
 ];
 
 /**
@@ -168,6 +192,22 @@ export const EAST_BAY: ReadonlySet<string> = new Set([
   "Antioch", "Concord", "Danville", "El Cerrito", "Lafayette", "Martinez", "Moraga", "Orinda", "Pinole", "Pittsburg",
   "Pleasant Hill", "Richmond", "San Pablo", "San Ramon", "Walnut Creek",
 ]);
+
+/**
+ * Santa Clara County cities south and east of Mountain View and Los Altos. A
+ * listing here is filed under the South Bay whichever fetch found it, so a
+ * Peninsula search leaves them out and the Peninsula fetch's southern edge
+ * and the South Bay fetch never count one home twice.
+ */
+export const SOUTH_BAY: ReadonlySet<string> = new Set([
+  "Cupertino", "Sunnyvale", "Santa Clara", "San Jose", "Campbell", "Saratoga", "Los Gatos", "Monte Sereno", "Milpitas",
+]);
+
+/** The covered area a fetched listing belongs to: the South Bay by city, otherwise the area the fetch was for. */
+export function metroFor(city: string, fetched: MetroId): MetroId {
+  if (SOUTH_BAY.has(city)) return "south_bay";
+  return fetched === "south_bay" ? "sf_peninsula" : fetched;
+}
 
 export function normalizePlace(s: string): string {
   return s

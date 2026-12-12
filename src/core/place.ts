@@ -107,7 +107,8 @@ export function resolvePlace(raw: string, listings: readonly Listing[] = []): Pl
     if (city === "Austin") {
       return { ok: true, label: METROS.austin.label, test: (l) => l.metro === metro, status: "applied", metro };
     }
-    return { ok: true, label: city, test: (l) => l.city === city, status: "applied", metro, center: centerOf(NEIGHBORHOODS.filter((h) => h.city === city)) };
+    const hoods = NEIGHBORHOODS.filter((h) => h.city === city);
+    return { ok: true, label: `${city}, ${hoods[0]!.state}`, test: (l) => l.city === city, status: "applied", metro, center: centerOf(hoods) };
   }
 
   const fromData = dataCity(q, listings);
@@ -130,8 +131,8 @@ export function resolvePlace(raw: string, listings: readonly Listing[] = []): Pl
 
   return {
     ok: false,
-    message: `"${raw}" is outside the areas this app covers. Covered areas: ${COVERED.join(" and ")}. Try a city, neighborhood or ZIP there, or "near" a place such as ${ANCHORS.slice(0, 3)
-      .map((a) => a.name)
+    message: `"${raw}" is outside the areas this app covers. Covered areas: ${COVERED.join("; ")}. Try a city, neighborhood or ZIP there, or "near" a place such as ${Object.keys(METROS)
+      .map((id) => ANCHORS.find((a) => a.metro === id)!.name)
       .join(", ")}.`,
   };
 }

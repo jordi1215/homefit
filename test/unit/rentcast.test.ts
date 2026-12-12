@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -33,6 +33,9 @@ const raw = (over: Partial<RentCastListing> = {}): RentCastListing => ({
   ...over,
 });
 const tmp = () => mkdtempSync(join(tmpdir(), "homefit-rc-"));
+/** A different listing for each call, named after the call's URL, so no two calls return one home. */
+const perCall = (over: Partial<RentCastListing> = {}) =>
+  vi.fn().mockImplementation(async (url: string) => new Response(JSON.stringify([raw({ id: `home-${url}`, ...over })])));
 
 describe("withoutBuildingDuplicates", () => {
   it("drops the building's listing when its unit is listed at the same price, and keeps two units", () => {
@@ -92,6 +95,11 @@ describe("toListing", () => {
     expect(toListing(raw(), { mode: "buy", metro: "austin", asOf: AS_OF })!.tags.no_hoa).toBeUndefined();
   });
 
+  it("cleans a city RentCast tagged, and files it in the right area", () => {
+    const l = toListing(raw({ city: "Losgatos_1", state: "CA", zipCode: "95032", latitude: 37.2597, longitude: -121.9661 }), { mode: "buy", metro: "sf_peninsula", asOf: AS_OF })!;
+    expect([l.city, l.metro, l.neighborhood]).toEqual(["Los Gatos", "south_bay", "Los Gatos"]);
+  });
+
   it("files a listing away from every covered neighborhood under its city", () => {
     expect(toListing(raw({ city: "Cedar Park", latitude: 30.5052, longitude: -97.8203 }), { mode: "rent", metro: "austin", asOf: AS_OF })!.neighborhood).toBe("Cedar Park");
   });
@@ -104,8 +112,10 @@ describe("toListing", () => {
 });
 
 describe("the fetch script's call cap", () => {
-  it("plans four calls, under the cap", () => {
-    expect(plan()).toHaveLength(4);
+  it("plans seven calls, rent and sale in three areas and one more Peninsula sale, under the cap", () => {
+    expect(plan()).toHaveLength(7);
+    expect(new Set(plan().map((q) => q.name)).size).toBe(7);
+    expect(new Set(plan().map((q) => q.metro))).toEqual(new Set(["austin", "sf_peninsula", "south_bay"]));
     expect(plan().length).toBeLessThanOrEqual(HARD_CAP);
   });
 
@@ -158,15 +168,15 @@ describe("the fetch script's call cap", () => {
 
   it("sends the key only as a header, writes raw responses aside, and a trimmed snapshot the server can load", async () => {
     const dir = tmp();
-    const f = vi.fn().mockImplementation(async () => new Response(JSON.stringify([raw(), raw({ id: "x", propertyType: "Land" })])));
+    const f = vi.fn().mockImplementation(async (url: string) => new Response(JSON.stringify([raw({ id: url }), raw({ id: "x", propertyType: "Land" })])));
     const snap = (await run(opts(dir, f)))!;
-    expect(f).toHaveBeenCalledTimes(4);
+    expect(f).toHaveBeenCalledTimes(7);
     for (const [url, init] of f.mock.calls) {
       expect(url).not.toContain("test-key");
       expect((init as RequestInit).headers).toMatchObject({ "X-Api-Key": "test-key" });
     }
-    expect(readdirSync(join(dir, "raw"))).toHaveLength(4);
-    expect(snap.listings).toHaveLength(4);
+    expect(readdirSync(join(dir, "raw"))).toHaveLength(7);
+    expect(snap.listings).toHaveLength(7);
     const source = loadSource(new URL(`file://${join(dir, "snapshot.json")}`));
     expect(source.kind).toBe("rentcast");
     expect(source.asOf).toBe(AS_OF);
@@ -174,15 +184,43 @@ describe("the fetch script's call cap", () => {
 
   it("rebuilds the snapshot from the raw responses with no key and no call, keeping the fetch date", async () => {
     const dir = tmp();
-    const f = vi.fn().mockImplementation(async () => new Response(JSON.stringify([raw({ addressLine2: "Apt 2" })])));
+    const f = perCall({ addressLine2: "Apt 2" });
     await run(opts(dir, f));
     const usage = readFileSync(join(dir, "usage.json"), "utf8");
     const snap = rebuild({ rawDir: join(dir, "raw"), snapshotFile: join(dir, "snapshot.json"), log: () => {} });
     expect(snap.asOf).toBe(AS_OF);
-    expect(snap.listings).toHaveLength(4);
+    expect(snap.listings).toHaveLength(7);
     expect(snap.listings[0]!.address).toBe("1100 Kinney Ave Apt 2");
-    expect(f).toHaveBeenCalledTimes(4);
+    expect(f).toHaveBeenCalledTimes(7);
     expect(readFileSync(join(dir, "usage.json"), "utf8")).toBe(usage);
+  });
+
+  it("calls only for the area not yet saved, and keeps the older fetch date", async () => {
+    const dir = tmp();
+    await run(opts(dir, perCall()));
+    for (const mode of ["buy", "rent"]) rmSync(join(dir, "raw", `south_bay-${mode}.json`));
+    const f = perCall();
+    const snap = (await run(opts(dir, f, { asOf: "2026-12-20" })))!;
+    expect(f.mock.calls.map(([url]) => url as string).every((u) => u.includes("latitude=37.323"))).toBe(true);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(readFileSync(join(dir, "usage.json"), "utf8"))).toEqual({ attempts: 9 });
+    expect(snap.asOf).toBe(AS_OF);
+    expect(snap.listings).toHaveLength(7);
+    await expect(run(opts(dir, perCall()))).rejects.toThrow(/--from-raw/);
+  });
+
+  it("files a home both radii found once, under the South Bay by its city", async () => {
+    const dir = tmp();
+    const cupertino = raw({ id: "same-home", city: "Cupertino", zipCode: "95014", latitude: 37.3231, longitude: -122.0325 });
+    const f = vi.fn().mockImplementation(async (url: string) =>
+      new Response(JSON.stringify(url.includes("latitude=30.3") ? [raw({ id: url })] : [cupertino])),
+    );
+    const snap = (await run(opts(dir, f)))!;
+    const homes = snap.listings.filter((l) => l.id === "rc:same-home");
+    expect(homes.map((l) => [l.mode, l.metro, l.neighborhood])).toEqual([
+      ["buy", "south_bay", "Cupertino"],
+      ["rent", "south_bay", "Cupertino"],
+    ]);
   });
 });
 

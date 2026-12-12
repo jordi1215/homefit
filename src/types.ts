@@ -100,7 +100,7 @@ export interface Listing {
   source: { name: string; kind: "demo" | "rentcast"; url?: string; asOf: string };
 }
 
-export type MetroId = "austin" | "sf_peninsula";
+export type MetroId = "austin" | "sf_peninsula" | "south_bay";
 
 export const TAG_LABELS: Record<Tag, string> = {
   fenced_yard: "Fenced yard",

@@ -16,6 +16,7 @@ import { chromium, type Browser, type FrameLocator, type Page } from "playwright
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { compareOutputSchema, searchOutputSchema, type SearchOutput } from "../../src/core/schemas.js";
 import { startHarness, type Harness } from "../../harness/server.js";
+import { withStubTiles } from "./tiles.js";
 
 type HostCall = { type: string; name?: string; args?: Record<string, unknown>; text?: string; role?: string; structuredContent?: unknown };
 
@@ -27,7 +28,7 @@ let browser: Browser;
 
 beforeAll(async () => {
   harness = await startHarness({ query: TURN_1 });
-  browser = await chromium.launch();
+  browser = withStubTiles(await chromium.launch());
 });
 
 afterAll(async () => {

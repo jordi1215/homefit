@@ -328,11 +328,19 @@ function plan(
   };
 
   const tagsAt = filters.length;
-  for (const tag of input.must_have ?? []) {
-    requireTag(`must_have:${tag}`, tag, TAG_LABELS[tag], (i) => without(i, "must_have", (t: Tag) => t !== tag));
+  const mustHave = new Set(input.must_have ?? []);
+  for (const tag of mustHave) {
+    // Dropping "Dogs allowed" drops the same ask made as a pet rule too, or relaxing it would change nothing.
+    const drop = (i: SearchInput) => {
+      const out = without(i, "must_have", (t: Tag) => t !== tag);
+      return tag === "dog_ok" || tag === "cat_ok" ? without(out, "pets", (p: "dog" | "cat") => petTag(p) !== tag) : out;
+    };
+    requireTag(`must_have:${tag}`, tag, TAG_LABELS[tag], drop);
   }
 
-  for (const pet of input.pets ?? []) {
+  for (const pet of new Set(input.pets ?? [])) {
+    // "Allows dogs" often arrives twice, as must_have dog_ok and as pets: ["dog"]. It is one ask: one receipt line, one chip.
+    if (mustHave.has(petTag(pet))) continue;
     const ask = pet === "dog" ? "Dog allowed" : "Cat allowed";
     if (rent) requireTag(`pets:${pet}`, petTag(pet), ask, (i) => without(i, "pets", (p: string) => p !== pet));
     else
@@ -629,6 +637,7 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
     beds: l.beds,
     baths: l.baths,
     sqft: l.sqft,
+    yearBuilt: l.yearBuilt,
     lat: l.lat,
     lng: l.lng,
     daysOnMarket: l.daysOnMarket,
