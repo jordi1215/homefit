@@ -649,7 +649,7 @@ export const MAX_NEAR_MISSES = 3;
 const MAX_MISSES = 2;
 
 export function searchHomes(input: SearchInput, source: ListingSource = defaultSource): SearchResult {
-  const place = resolvePlace(input.place);
+  const place = resolvePlace(input.place, source.all());
   if (!place.ok) return { ok: false, message: place.message };
 
   const echo = knownSearchInput(input);

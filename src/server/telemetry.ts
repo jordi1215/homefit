@@ -1,7 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { resolvePlace } from "../core/place.js";
 import { criterionSchema, searchInputShape, type Criterion, type SearchInput, type SearchOutput } from "../core/schemas.js";
-import { TAGS, type Tag } from "../types.js";
+import { TAGS, type Listing, type Tag } from "../types.js";
 
 /**
  * One JSON line per tool call, written to stdout, which Vercel captures. It is
@@ -106,8 +106,8 @@ function knownTags(v: unknown): Tag[] {
  * `resolvePlace` is pure and reads the in-memory gazetteer, so resolving again
  * here costs one more scan and cannot disagree with the search's own answer.
  */
-export function searchArgFields(args: SearchInput): Fields {
-  const place = resolvePlace(args.place);
+export function searchArgFields(args: SearchInput, listings: readonly Listing[] = []): Fields {
+  const place = resolvePlace(args.place, listings);
   return {
     mode: args.mode,
     metro: place.ok ? place.metro : "unresolved",

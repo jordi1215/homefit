@@ -121,7 +121,7 @@ export function createServer(source: ListingSource = defaultSource, log: LogSink
       _meta: widgetMeta("Searching homes…", "Homes found"),
     },
     logged(log, "search_homes", (args: SearchInput) => {
-      const fields = searchArgFields(args);
+      const fields = searchArgFields(args, source.all());
       const r = searchHomes(args, source);
       if (!r.ok) return { ok: false, kind: "place_not_covered", fields, result: errorResult(r.message) };
       return {
