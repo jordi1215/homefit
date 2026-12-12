@@ -89,6 +89,12 @@ export interface Listing {
    * snapshot cannot assert a fact its own text does not state.
    */
   descriptionFacts?: readonly DescriptionFact[];
+  /**
+   * Set by the data boundary on load when a sale price per square foot is under
+   * a quarter of its metro's median: a fractional share, a lot or a typo more
+   * often than a bargain. Derived, never authored, like `descriptionFacts`.
+   */
+  priceCheck?: string;
   tags: Partial<Record<Tag, Checked<boolean>>>;
   flood: Checked<{ zone: string; high_risk: boolean }>;
   source: { name: string; kind: "demo" | "rentcast"; url?: string; asOf: string };

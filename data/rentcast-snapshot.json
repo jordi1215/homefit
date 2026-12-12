@@ -165,7 +165,7 @@
   {
    "id": "rc:1000-W-26th-St,-Apt-208,-Austin,-TX-78705",
    "mode": "buy",
-   "address": "1000 W 26th St",
+   "address": "1000 W 26th St Apt 208",
    "neighborhood": "Hyde Park",
    "city": "Austin",
    "state": "TX",
@@ -354,7 +354,7 @@
   {
    "id": "rc:48-East-Ave,-Unit-2002,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "48 East Ave",
+   "address": "48 East Ave Unit 2002",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -457,7 +457,7 @@
   {
    "id": "rc:208-Lessin-Ln,-Unit-A,-Austin,-TX-78704",
    "mode": "buy",
-   "address": "208 Lessin Ln",
+   "address": "208 Lessin Ln Unit A",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -573,7 +573,7 @@
   {
    "id": "rc:48-East-Ave,-Unit-1305,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "48 East Ave",
+   "address": "48 East Ave Unit 1305",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -610,7 +610,7 @@
   {
    "id": "rc:44-East-Ave,-Unit-1802,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "44 East Ave",
+   "address": "44 East Ave Unit 1802",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -676,7 +676,7 @@
   {
    "id": "rc:901-Valdez-St,-Unit-1-3,-Austin,-TX-78741",
    "mode": "buy",
-   "address": "901 Valdez St",
+   "address": "901 Valdez St Unit 1-3",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -734,7 +734,7 @@
   {
    "id": "rc:935-La-Posada-Dr,-Ste-212,-Austin,-TX-78752",
    "mode": "buy",
-   "address": "935 La Posada Dr",
+   "address": "935 La Posada Dr Ste 212",
    "neighborhood": "North Loop",
    "city": "Austin",
    "state": "TX",
@@ -800,7 +800,7 @@
   {
    "id": "rc:6507-Bridge-Point-Gardenia-2b-Pkwy,-Unit-Lvs,-Austin,-TX-78730",
    "mode": "buy",
-   "address": "6507 Bridge Point Gardenia 2b Pkwy",
+   "address": "6507 Bridge Point Gardenia 2b Pkwy Unit Lvs",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -895,7 +895,7 @@
   {
    "id": "rc:1928-Miles-Ave,-Unit-1,-Austin,-TX-78745",
    "mode": "buy",
-   "address": "1928 Miles Ave",
+   "address": "1928 Miles Ave Unit 1",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -924,7 +924,7 @@
   {
    "id": "rc:4204-Hudson-Bend-Rd,-Apt-A,-Austin,-TX-78734",
    "mode": "buy",
-   "address": "4204 Hudson Bend Rd",
+   "address": "4204 Hudson Bend Rd Apt A",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -990,7 +990,7 @@
   {
    "id": "rc:507-Sabine-St,-Apt-605,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "507 Sabine St",
+   "address": "507 Sabine St Apt 605",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -1056,7 +1056,7 @@
   {
    "id": "rc:2113-Barbaro-Way,-Unit-15,-Spicewood,-TX-78669",
    "mode": "buy",
-   "address": "2113 Barbaro Way",
+   "address": "2113 Barbaro Way Unit 15",
    "neighborhood": "Spicewood",
    "city": "Spicewood",
    "state": "TX",
@@ -1122,7 +1122,7 @@
   {
    "id": "rc:800-Brazos-St,-Unit-705,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "800 Brazos St",
+   "address": "800 Brazos St Unit 705",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -1159,7 +1159,7 @@
   {
    "id": "rc:2450-Wickersham-Ln,-Apt-501,-Austin,-TX-78741",
    "mode": "buy",
-   "address": "2450 Wickersham Ln",
+   "address": "2450 Wickersham Ln Apt 501",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -1196,7 +1196,7 @@
   {
    "id": "rc:2217-Seabiscuit-Cv,-Unit-127,-Spicewood,-TX-78669",
    "mode": "buy",
-   "address": "2217 Seabiscuit Cv",
+   "address": "2217 Seabiscuit Cv Unit 127",
    "neighborhood": "Spicewood",
    "city": "Spicewood",
    "state": "TX",
@@ -1291,7 +1291,7 @@
   {
    "id": "rc:1006-Baylor-St,-Unit-201,-Austin,-TX-78703",
    "mode": "buy",
-   "address": "1006 Baylor St",
+   "address": "1006 Baylor St Unit 201",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -1386,7 +1386,7 @@
   {
    "id": "rc:409-Crockett-St,-Unit-C,-Austin,-TX-78704",
    "mode": "buy",
-   "address": "409 Crockett St",
+   "address": "409 Crockett St Unit C",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -1452,7 +1452,7 @@
   {
    "id": "rc:2918-N-620-Ranch-Rd,-Unit-O282,-Austin,-TX-78734",
    "mode": "buy",
-   "address": "2918 N 620 Ranch Rd",
+   "address": "2918 N 620 Ranch Rd Unit O282",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -1605,7 +1605,7 @@
   {
    "id": "rc:2113-Barbaro-Way,-Unit-14,-Spicewood,-TX-78669",
    "mode": "buy",
-   "address": "2113 Barbaro Way",
+   "address": "2113 Barbaro Way Unit 14",
    "neighborhood": "Spicewood",
    "city": "Spicewood",
    "state": "TX",
@@ -1716,7 +1716,7 @@
   {
    "id": "rc:48-East-Ave,-Unit-1705,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "48 East Ave",
+   "address": "48 East Ave Unit 1705",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -1782,7 +1782,7 @@
   {
    "id": "rc:2609-Davis-Ln,-Unit-2,-Austin,-TX-78745",
    "mode": "buy",
-   "address": "2609 Davis Ln",
+   "address": "2609 Davis Ln Unit 2",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -1811,7 +1811,7 @@
   {
    "id": "rc:2406-W-10th-St,-Unit-A,-Austin,-TX-78703",
    "mode": "buy",
-   "address": "2406 W 10th St",
+   "address": "2406 W 10th St Unit A",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -1877,7 +1877,7 @@
   {
    "id": "rc:10608-Plains-Trl,-Unit-B,-Austin,-TX-78758",
    "mode": "buy",
-   "address": "10608 Plains Trl",
+   "address": "10608 Plains Trl Unit B",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -1972,7 +1972,7 @@
   {
    "id": "rc:604-N-Bluff-Dr,-Unit-146,-Austin,-TX-78745",
    "mode": "buy",
-   "address": "604 N Bluff Dr",
+   "address": "604 N Bluff Dr Unit 146",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -2046,7 +2046,7 @@
   {
    "id": "rc:807-W-25th-St,-Apt-102,-Austin,-TX-78705",
    "mode": "buy",
-   "address": "807 W 25th St",
+   "address": "807 W 25th St Apt 102",
    "neighborhood": "Hyde Park",
    "city": "Austin",
    "state": "TX",
@@ -2112,7 +2112,7 @@
   {
    "id": "rc:2010-American-Dr,-Unit-2,-Lago-Vista,-TX-78645",
    "mode": "buy",
-   "address": "2010 American Dr",
+   "address": "2010 American Dr Unit 2",
    "neighborhood": "Lago Vista",
    "city": "Lago Vista",
    "state": "TX",
@@ -2149,7 +2149,7 @@
   {
    "id": "rc:6804-N-Capital-Of-Texas-Hwy,-Apt-812,-Austin,-TX-78731",
    "mode": "buy",
-   "address": "6804 N Capital Of Texas Hwy",
+   "address": "6804 N Capital Of Texas Hwy Apt 812",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -2186,7 +2186,7 @@
   {
    "id": "rc:2505-Bluebonnet-Ave,-Unit-5,-Austin,-TX-78704",
    "mode": "buy",
-   "address": "2505 Bluebonnet Ave",
+   "address": "2505 Bluebonnet Ave Unit 5",
    "neighborhood": "Zilker",
    "city": "Austin",
    "state": "TX",
@@ -2223,7 +2223,7 @@
   {
    "id": "rc:6712-Lantern-View-Dr,-Apt-303,-Jonestown,-TX-78645",
    "mode": "buy",
-   "address": "6712 Lantern View Dr",
+   "address": "6712 Lantern View Dr Apt 303",
    "neighborhood": "Jonestown",
    "city": "Jonestown",
    "state": "TX",
@@ -2326,7 +2326,7 @@
   {
    "id": "rc:1900-Barton-Springs-Rd,-Unit-3038,-Austin,-TX-78704",
    "mode": "buy",
-   "address": "1900 Barton Springs Rd",
+   "address": "1900 Barton Springs Rd Unit 3038",
    "neighborhood": "Zilker",
    "city": "Austin",
    "state": "TX",
@@ -2421,7 +2421,7 @@
   {
    "id": "rc:1800-E-4th-St,-Unit-331,-Austin,-TX-78702",
    "mode": "buy",
-   "address": "1800 E 4th St",
+   "address": "1800 E 4th St Unit 331",
    "neighborhood": "East Austin",
    "city": "Austin",
    "state": "TX",
@@ -2458,7 +2458,7 @@
   {
    "id": "rc:910-W-25th-St,-Apt-403,-Austin,-TX-78705",
    "mode": "buy",
-   "address": "910 W 25th St",
+   "address": "910 W 25th St Apt 403",
    "neighborhood": "Hyde Park",
    "city": "Austin",
    "state": "TX",
@@ -2656,7 +2656,7 @@
   {
    "id": "rc:6804-N-Capital-Of-Tx-Hwy,-Unit-824,-Austin,-TX-78731",
    "mode": "buy",
-   "address": "6804 N Capital Of Tx Hwy",
+   "address": "6804 N Capital Of Tx Hwy Unit 824",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -2693,7 +2693,7 @@
   {
    "id": "rc:3018-S-1st-St,-Apt-109,-Austin,-TX-78704",
    "mode": "buy",
-   "address": "3018 S 1st St",
+   "address": "3018 S 1st St Apt 109",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -2730,7 +2730,7 @@
   {
    "id": "rc:18306-Austin-Blvd,-Unit-2,-Lago-Vista,-TX-78645",
    "mode": "buy",
-   "address": "18306 Austin Blvd",
+   "address": "18306 Austin Blvd Unit 2",
    "neighborhood": "Lago Vista",
    "city": "Lago Vista",
    "state": "TX",
@@ -3015,7 +3015,7 @@
   {
    "id": "rc:2607-River-Hills-Rd,-Apt-G,-Austin,-TX-78733",
    "mode": "buy",
-   "address": "2607 River Hills Rd",
+   "address": "2607 River Hills Rd Apt G",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -3044,7 +3044,7 @@
   {
    "id": "rc:1801-Lavaca-St,-Apt-5F,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "1801 Lavaca St",
+   "address": "1801 Lavaca St Apt 5F",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -3184,7 +3184,7 @@
   {
    "id": "rc:2529-Rio-Grande-St,-Apt-70,-Austin,-TX-78705",
    "mode": "buy",
-   "address": "2529 Rio Grande St",
+   "address": "2529 Rio Grande St Apt 70",
    "neighborhood": "Hyde Park",
    "city": "Austin",
    "state": "TX",
@@ -3221,7 +3221,7 @@
   {
    "id": "rc:745-E-Oltorf-St,-Apt-201,-Austin,-TX-78704",
    "mode": "buy",
-   "address": "745 E Oltorf St",
+   "address": "745 E Oltorf St Apt 201",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -3258,7 +3258,7 @@
   {
    "id": "rc:1313-E-52nd-St,-Apt-202,-Austin,-TX-78723",
    "mode": "buy",
-   "address": "1313 E 52nd St",
+   "address": "1313 E 52nd St Apt 202",
    "neighborhood": "Mueller",
    "city": "Austin",
    "state": "TX",
@@ -3324,7 +3324,7 @@
   {
    "id": "rc:610-Davis-St,-Unit-3801,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "610 Davis St",
+   "address": "610 Davis St Unit 3801",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -3361,7 +3361,7 @@
   {
    "id": "rc:610-Davis-St,-Unit-4704,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "610 Davis St",
+   "address": "610 Davis St Unit 4704",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -3543,7 +3543,7 @@
   {
    "id": "rc:8001-Circuit-Of-The-Americas-Blvd,-Unit-502,-Del-Valle,-TX-78617",
    "mode": "buy",
-   "address": "8001 Circuit Of The Americas Blvd",
+   "address": "8001 Circuit Of The Americas Blvd Unit 502",
    "neighborhood": "Del Valle",
    "city": "Del Valle",
    "state": "TX",
@@ -3609,7 +3609,7 @@
   {
    "id": "rc:3412-Blumie-St,-Unit-1,-Austin,-TX-78745",
    "mode": "buy",
-   "address": "3412 Blumie St",
+   "address": "3412 Blumie St Unit 1",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -3675,7 +3675,7 @@
   {
    "id": "rc:8001-Circuit-Of-The-Americas-Blvd,-Unit-2101,-Del-Valle,-TX-78617",
    "mode": "buy",
-   "address": "8001 Circuit Of The Americas Blvd",
+   "address": "8001 Circuit Of The Americas Blvd Unit 2101",
    "neighborhood": "Del Valle",
    "city": "Del Valle",
    "state": "TX",
@@ -3910,7 +3910,7 @@
   {
    "id": "rc:6507-Bridge-Point-4b-Pkwy,-Unit-Violet,-Austin,-TX-78730",
    "mode": "buy",
-   "address": "6507 Bridge Point 4b Pkwy",
+   "address": "6507 Bridge Point 4b Pkwy Unit Violet",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -3947,7 +3947,7 @@
   {
    "id": "rc:6814-E-Riverside-Dr,-Unit-32,-Austin,-TX-78741",
    "mode": "buy",
-   "address": "6814 E Riverside Dr",
+   "address": "6814 E Riverside Dr Unit 32",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -4050,7 +4050,7 @@
   {
    "id": "rc:8001-Circuit-Of-The-Americas-Blvd,-Unit-508,-Del-Valle,-TX-78617",
    "mode": "buy",
-   "address": "8001 Circuit Of The Americas Blvd",
+   "address": "8001 Circuit Of The Americas Blvd Unit 508",
    "neighborhood": "Del Valle",
    "city": "Del Valle",
    "state": "TX",
@@ -4087,7 +4087,7 @@
   {
    "id": "rc:44-East-Ave,-Unit-2806,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "44 East Ave",
+   "address": "44 East Ave Unit 2806",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -4124,7 +4124,7 @@
   {
    "id": "rc:1600-Barton-Springs-Rd,-Unit-5610,-Austin,-TX-78704",
    "mode": "buy",
-   "address": "1600 Barton Springs Rd",
+   "address": "1600 Barton Springs Rd Unit 5610",
    "neighborhood": "Zilker",
    "city": "Austin",
    "state": "TX",
@@ -4235,7 +4235,7 @@
   {
    "id": "rc:1175-Navasota-St,-Unit-2,-Austin,-TX-78702",
    "mode": "buy",
-   "address": "1175 Navasota St",
+   "address": "1175 Navasota St Unit 2",
    "neighborhood": "East Austin",
    "city": "Austin",
    "state": "TX",
@@ -4367,7 +4367,7 @@
   {
    "id": "rc:1301-Town-Creek-Dr,-Unit-2,-Austin,-TX-78741",
    "mode": "buy",
-   "address": "1301 Town Creek Dr",
+   "address": "1301 Town Creek Dr Unit 2",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -4565,7 +4565,7 @@
   {
    "id": "rc:8001-Circuit-Of-The-Americas-Blvd,-Unit-1503,-Del-Valle,-TX-78617",
    "mode": "buy",
-   "address": "8001 Circuit Of The Americas Blvd",
+   "address": "8001 Circuit Of The Americas Blvd Unit 1503",
    "neighborhood": "Del Valle",
    "city": "Del Valle",
    "state": "TX",
@@ -4602,7 +4602,7 @@
   {
    "id": "rc:1910-Robbins-Pl,-Apt-301,-Austin,-TX-78705",
    "mode": "buy",
-   "address": "1910 Robbins Pl",
+   "address": "1910 Robbins Pl Apt 301",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -4639,7 +4639,7 @@
   {
    "id": "rc:2005-Matthews-Ln,-Unit-2,-Austin,-TX-78745",
    "mode": "buy",
-   "address": "2005 Matthews Ln",
+   "address": "2005 Matthews Ln Unit 2",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -4668,7 +4668,7 @@
   {
    "id": "rc:9015-Cattle-Baron-Path,-Unit-2001,-Austin,-TX-78747",
    "mode": "buy",
-   "address": "9015 Cattle Baron Path",
+   "address": "9015 Cattle Baron Path Unit 2001",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -4858,7 +4858,7 @@
   {
    "id": "rc:610-Davis-St,-Unit-2607,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "610 Davis St",
+   "address": "610 Davis St Unit 2607",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -4998,7 +4998,7 @@
   {
    "id": "rc:8210-Bent-Tree-Rd,-Apt-138,-Austin,-TX-78759",
    "mode": "buy",
-   "address": "8210 Bent Tree Rd",
+   "address": "8210 Bent Tree Rd Apt 138",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -5035,7 +5035,7 @@
   {
    "id": "rc:20105-Park-Strip-St,-Unit-A,-Lago-Vista,-TX-78645",
    "mode": "buy",
-   "address": "20105 Park Strip St",
+   "address": "20105 Park Strip St Unit A",
    "neighborhood": "Lago Vista",
    "city": "Lago Vista",
    "state": "TX",
@@ -5101,7 +5101,7 @@
   {
    "id": "rc:222-West-Ave,-Unit-2201,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "222 West Ave",
+   "address": "222 West Ave Unit 2201",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -5138,7 +5138,7 @@
   {
    "id": "rc:1115-W-7th-St,-Apt-202,-Austin,-TX-78703",
    "mode": "buy",
-   "address": "1115 W 7th St",
+   "address": "1115 W 7th St Apt 202",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -5175,7 +5175,7 @@
   {
    "id": "rc:8518-Fathom-Cir,-Apt-107,-Austin,-TX-78750",
    "mode": "buy",
-   "address": "8518 Fathom Cir",
+   "address": "8518 Fathom Cir Apt 107",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -5344,7 +5344,7 @@
   {
    "id": "rc:2450-Ashdale-Dr,-Unit-A201,-Austin,-TX-78757",
    "mode": "buy",
-   "address": "2450 Ashdale Dr",
+   "address": "2450 Ashdale Dr Unit A201",
    "neighborhood": "Crestview",
    "city": "Austin",
    "state": "TX",
@@ -5418,7 +5418,7 @@
   {
    "id": "rc:103-Cartwheel-Bnd,-Unit-51,-Austin,-TX-78738",
    "mode": "buy",
-   "address": "103 Cartwheel Bnd",
+   "address": "103 Cartwheel Bnd Unit 51",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -5608,7 +5608,7 @@
   {
    "id": "rc:1719-Spyglass-Dr,-Unit-16,-Austin,-TX-78746",
    "mode": "buy",
-   "address": "1719 Spyglass Dr",
+   "address": "1719 Spyglass Dr Unit 16",
    "neighborhood": "Zilker",
    "city": "Austin",
    "state": "TX",
@@ -5703,7 +5703,7 @@
   {
    "id": "rc:4510-Terry-O-Ln,-Unit-302,-Austin,-TX-78745",
    "mode": "buy",
-   "address": "4510 Terry O Ln",
+   "address": "4510 Terry O Ln Unit 302",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -5740,7 +5740,7 @@
   {
    "id": "rc:2818-E-22nd-St,-Unit-2,-Austin,-TX-78722",
    "mode": "buy",
-   "address": "2818 E 22nd St",
+   "address": "2818 E 22nd St Unit 2",
    "neighborhood": "Mueller",
    "city": "Austin",
    "state": "TX",
@@ -6041,7 +6041,7 @@
   {
    "id": "rc:7801-Shoal-Creek-Blvd,-Apt-252,-Austin,-TX-78757",
    "mode": "buy",
-   "address": "7801 Shoal Creek Blvd",
+   "address": "7801 Shoal Creek Blvd Apt 252",
    "neighborhood": "Crestview",
    "city": "Austin",
    "state": "TX",
@@ -6210,7 +6210,7 @@
   {
    "id": "rc:4802-S-Congress-Ave,-Apt-217,-Austin,-TX-78745",
    "mode": "buy",
-   "address": "4802 S Congress Ave",
+   "address": "4802 S Congress Ave Apt 217",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -6379,7 +6379,7 @@
   {
    "id": "rc:1600-Barton-Springs-Rd,-Unit-2102,-Austin,-TX-78704",
    "mode": "buy",
-   "address": "1600 Barton Springs Rd",
+   "address": "1600 Barton Springs Rd Unit 2102",
    "neighborhood": "Zilker",
    "city": "Austin",
    "state": "TX",
@@ -6445,7 +6445,7 @@
   {
    "id": "rc:2913-Cherry-Ln,-Unit-A,-Austin,-TX-78703",
    "mode": "buy",
-   "address": "2913 Cherry Ln",
+   "address": "2913 Cherry Ln Unit A",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -6474,7 +6474,7 @@
   {
    "id": "rc:2209-S-1st-St,-Unit-113,-Austin,-TX-78704",
    "mode": "buy",
-   "address": "2209 S 1st St",
+   "address": "2209 S 1st St Unit 113",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -6511,7 +6511,7 @@
   {
    "id": "rc:98-San-Jacinto-Blvd,-Unit-1803,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "98 San Jacinto Blvd",
+   "address": "98 San Jacinto Blvd Unit 1803",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -6548,7 +6548,7 @@
   {
    "id": "rc:1801-Lavaca-St,-Apt-5D,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "1801 Lavaca St",
+   "address": "1801 Lavaca St Apt 5D",
    "neighborhood": "Downtown Austin",
    "city": "Austin",
    "state": "TX",
@@ -6585,7 +6585,7 @@
   {
    "id": "rc:40-N-Interstate-35,-Apt-6D3,-Austin,-TX-78701",
    "mode": "buy",
-   "address": "40 N Interstate 35",
+   "address": "40 N Interstate 35 Apt 6D3",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -6622,7 +6622,7 @@
   {
    "id": "rc:1101-Ivean-Pearson-Rd,-Unit-A102,-Lago-Vista,-TX-78645",
    "mode": "buy",
-   "address": "1101 Ivean Pearson Rd",
+   "address": "1101 Ivean Pearson Rd Unit A102",
    "neighborhood": "Lago Vista",
    "city": "Lago Vista",
    "state": "TX",
@@ -6659,7 +6659,7 @@
   {
    "id": "rc:1827-River-Crossing-Cir,-Apt-C,-Austin,-TX-78741",
    "mode": "buy",
-   "address": "1827 River Crossing Cir",
+   "address": "1827 River Crossing Cir Apt C",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -6696,7 +6696,7 @@
   {
    "id": "rc:5924-S-Congress-Ave,-Unit-11S,-Austin,-TX-78745",
    "mode": "buy",
-   "address": "5924 S Congress Ave",
+   "address": "5924 S Congress Ave Unit 11S",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -6733,7 +6733,7 @@
   {
    "id": "rc:2425-Ashdale-Dr,-Apt-41,-Austin,-TX-78757",
    "mode": "buy",
-   "address": "2425 Ashdale Dr",
+   "address": "2425 Ashdale Dr Apt 41",
    "neighborhood": "Crestview",
    "city": "Austin",
    "state": "TX",
@@ -6828,7 +6828,7 @@
   {
    "id": "rc:1702-S-Lamar-Blvd,-Unit-3,-Austin,-TX-78704",
    "mode": "buy",
-   "address": "1702 S Lamar Blvd",
+   "address": "1702 S Lamar Blvd Unit 3",
    "neighborhood": "Zilker",
    "city": "Austin",
    "state": "TX",
@@ -6923,7 +6923,7 @@
   {
    "id": "rc:2624-Metcalfe-Rd,-Apt-17,-Austin,-TX-78741",
    "mode": "buy",
-   "address": "2624 Metcalfe Rd",
+   "address": "2624 Metcalfe Rd Apt 17",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -7026,7 +7026,7 @@
   {
    "id": "rc:8212-Barton-Club-Dr,-Unit-9-10,-Austin,-TX-78735",
    "mode": "buy",
-   "address": "8212 Barton Club Dr",
+   "address": "8212 Barton Club Dr Unit 9-10",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -7063,7 +7063,7 @@
   {
    "id": "rc:8212-Barton-Club-Dr,-Unit-11-5,-Austin,-TX-78735",
    "mode": "buy",
-   "address": "8212 Barton Club Dr",
+   "address": "8212 Barton Club Dr Unit 11-5",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -7311,7 +7311,7 @@
   {
    "id": "rc:8811-Clearbrook-Left-Trl,-Unit-A,-Austin,-TX-78729",
    "mode": "rent",
-   "address": "8811 Clearbrook Left Trl",
+   "address": "8811 Clearbrook Left Trl Unit A",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -7485,7 +7485,7 @@
   {
    "id": "rc:700-Mandarin-Flyway,-Apt-1604,-Cedar-Park,-TX-78613",
    "mode": "rent",
-   "address": "700 Mandarin Flyway",
+   "address": "700 Mandarin Flyway Apt 1604",
    "neighborhood": "Cedar Park",
    "city": "Cedar Park",
    "state": "TX",
@@ -7688,7 +7688,7 @@
   {
    "id": "rc:402-Yucca-Dr,-Apt-B,-Round-Rock,-TX-78681",
    "mode": "rent",
-   "address": "402 Yucca Dr",
+   "address": "402 Yucca Dr Apt B",
    "neighborhood": "Round Rock",
    "city": "Round Rock",
    "state": "TX",
@@ -7745,7 +7745,7 @@
   {
    "id": "rc:2800-Joe-Dimaggio-Blvd,-Unit-105,-Round-Rock,-TX-78665",
    "mode": "rent",
-   "address": "2800 Joe Dimaggio Blvd",
+   "address": "2800 Joe Dimaggio Blvd Unit 105",
    "neighborhood": "Round Rock",
    "city": "Round Rock",
    "state": "TX",
@@ -7861,7 +7861,7 @@
   {
    "id": "rc:2703-Cypress-Ln,-Unit-A,-Cedar-Park,-TX-78613",
    "mode": "rent",
-   "address": "2703 Cypress Ln",
+   "address": "2703 Cypress Ln Unit A",
    "neighborhood": "Cedar Park",
    "city": "Cedar Park",
    "state": "TX",
@@ -8033,7 +8033,7 @@
   {
    "id": "rc:14100-Avery-Ranch-Blvd,-Unit-1303,-Austin,-TX-78717",
    "mode": "rent",
-   "address": "14100 Avery Ranch Blvd",
+   "address": "14100 Avery Ranch Blvd Unit 1303",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -8265,7 +8265,7 @@
   {
    "id": "rc:8807-Springmail-Cir,-Unit-B,-Austin,-TX-78729",
    "mode": "rent",
-   "address": "8807 Springmail Cir",
+   "address": "8807 Springmail Cir Unit B",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -8323,7 +8323,7 @@
   {
    "id": "rc:13420-Lyndhurst-St,-Apt-502,-Austin,-TX-78729",
    "mode": "rent",
-   "address": "13420 Lyndhurst St",
+   "address": "13420 Lyndhurst St Apt 502",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -8584,7 +8584,7 @@
   {
    "id": "rc:1811-Nicole-Cir,-Unit-A,-Round-Rock,-TX-78664",
    "mode": "rent",
-   "address": "1811 Nicole Cir",
+   "address": "1811 Nicole Cir Unit A",
    "neighborhood": "Round Rock",
    "city": "Round Rock",
    "state": "TX",
@@ -10315,7 +10315,7 @@
   {
    "id": "rc:13401-Metric-Blvd,-Unit-1-1,-Austin,-TX-78727",
    "mode": "rent",
-   "address": "13401 Metric Blvd",
+   "address": "13401 Metric Blvd Unit 1-1",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -10487,7 +10487,7 @@
   {
    "id": "rc:3204-Overcup-Oak-Dr,-Unit-A,-Austin,-TX-78704",
    "mode": "rent",
-   "address": "3204 Overcup Oak Dr",
+   "address": "3204 Overcup Oak Dr Unit A",
    "neighborhood": "Zilker",
    "city": "Austin",
    "state": "TX",
@@ -10545,7 +10545,7 @@
   {
    "id": "rc:11400-Domain-Dr,-Unit-4325,-Austin,-TX-78758",
    "mode": "rent",
-   "address": "11400 Domain Dr",
+   "address": "11400 Domain Dr Unit 4325",
    "neighborhood": "North Burnet",
    "city": "Austin",
    "state": "TX",
@@ -10574,7 +10574,7 @@
   {
    "id": "rc:1507-E-13th-St,-Unit-1,-Austin,-TX-78702",
    "mode": "rent",
-   "address": "1507 E 13th St",
+   "address": "1507 E 13th St Unit 1",
    "neighborhood": "East Austin",
    "city": "Austin",
    "state": "TX",
@@ -10661,7 +10661,7 @@
   {
    "id": "rc:1200-Estancia-Pkwy,-Apt-915,-Austin,-TX-78748",
    "mode": "rent",
-   "address": "1200 Estancia Pkwy",
+   "address": "1200 Estancia Pkwy Apt 915",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -11038,7 +11038,7 @@
   {
    "id": "rc:1203-E-31st-St,-Unit-B,-Austin,-TX-78722",
    "mode": "rent",
-   "address": "1203 E 31st St",
+   "address": "1203 E 31st St Unit B",
    "neighborhood": "Mueller",
    "city": "Austin",
    "state": "TX",
@@ -11618,7 +11618,7 @@
   {
    "id": "rc:6401-Chimney-Creek-Cir,-Unit-A,-Austin,-TX-78723",
    "mode": "rent",
-   "address": "6401 Chimney Creek Cir",
+   "address": "6401 Chimney Creek Cir Unit A",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -11676,7 +11676,7 @@
   {
    "id": "rc:11450-Ptarmigan-Dr,-Unit-B,-Austin,-TX-78758",
    "mode": "rent",
-   "address": "11450 Ptarmigan Dr",
+   "address": "11450 Ptarmigan Dr Unit B",
    "neighborhood": "North Burnet",
    "city": "Austin",
    "state": "TX",
@@ -11879,7 +11879,7 @@
   {
    "id": "rc:1713-Bluebonnet-Ln,-Apt-A,-Austin,-TX-78704",
    "mode": "rent",
-   "address": "1713 Bluebonnet Ln",
+   "address": "1713 Bluebonnet Ln Apt A",
    "neighborhood": "Zilker",
    "city": "Austin",
    "state": "TX",
@@ -12053,7 +12053,7 @@
   {
    "id": "rc:12200-Alderbrook-Dr,-Unit-B,-Austin,-TX-78758",
    "mode": "rent",
-   "address": "12200 Alderbrook Dr",
+   "address": "12200 Alderbrook Dr Unit B",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -12285,7 +12285,7 @@
   {
    "id": "rc:1214-Vargas-Rd,-Apt-A,-Austin,-TX-78741",
    "mode": "rent",
-   "address": "1214 Vargas Rd",
+   "address": "1214 Vargas Rd Apt A",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -12343,7 +12343,7 @@
   {
    "id": "rc:1914-Hearthside-Dr,-Apt-101,-Austin,-TX-78757",
    "mode": "rent",
-   "address": "1914 Hearthside Dr",
+   "address": "1914 Hearthside Dr Apt 101",
    "neighborhood": "Crestview",
    "city": "Austin",
    "state": "TX",
@@ -12632,7 +12632,7 @@
   {
    "id": "rc:1804-Sylvan-Dr,-Unit-2,-Austin,-TX-78741",
    "mode": "rent",
-   "address": "1804 Sylvan Dr",
+   "address": "1804 Sylvan Dr Unit 2",
    "neighborhood": "Travis Heights",
    "city": "Austin",
    "state": "TX",
@@ -12718,7 +12718,7 @@
   {
    "id": "rc:2710-Halcyon-Dr,-Unit-24,-Austin,-TX-78702",
    "mode": "rent",
-   "address": "2710 Halcyon Dr",
+   "address": "2710 Halcyon Dr Unit 24",
    "neighborhood": "East Austin",
    "city": "Austin",
    "state": "TX",
@@ -12747,7 +12747,7 @@
   {
    "id": "rc:1701-Ledgewood-Dr,-Unit-A,-Austin,-TX-78758",
    "mode": "rent",
-   "address": "1701 Ledgewood Dr",
+   "address": "1701 Ledgewood Dr Unit A",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -13238,7 +13238,7 @@
   {
    "id": "rc:2213-Poquito-St,-Apt-212,-Austin,-TX-78722",
    "mode": "rent",
-   "address": "2213 Poquito St",
+   "address": "2213 Poquito St Apt 212",
    "neighborhood": "Mueller",
    "city": "Austin",
    "state": "TX",
@@ -13354,7 +13354,7 @@
   {
    "id": "rc:6001-Cougar-Dr,-Apt-A,-Austin,-TX-78745",
    "mode": "rent",
-   "address": "6001 Cougar Dr",
+   "address": "6001 Cougar Dr Apt A",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -13788,7 +13788,7 @@
   {
    "id": "rc:761-Staglin-St,-Unit-A,-Buda,-TX-78610",
    "mode": "rent",
-   "address": "761 Staglin St",
+   "address": "761 Staglin St Unit A",
    "neighborhood": "Buda",
    "city": "Buda",
    "state": "TX",
@@ -14049,7 +14049,7 @@
   {
    "id": "rc:441-Fieldwood-Dr,-Unit-D,-Buda,-TX-78610",
    "mode": "rent",
-   "address": "441 Fieldwood Dr",
+   "address": "441 Fieldwood Dr Unit D",
    "neighborhood": "Buda",
    "city": "Buda",
    "state": "TX",
@@ -14107,7 +14107,7 @@
   {
    "id": "rc:11101-Oak-Branch-Dr,-Unit-A,-Austin,-TX-78737",
    "mode": "rent",
-   "address": "11101 Oak Branch Dr",
+   "address": "11101 Oak Branch Dr Unit A",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -14397,7 +14397,7 @@
   {
    "id": "rc:2601-Chandler-Creek-Blvd,-Unit-13,-Round-Rock,-TX-78665",
    "mode": "rent",
-   "address": "2601 Chandler Creek Blvd",
+   "address": "2601 Chandler Creek Blvd Unit 13",
    "neighborhood": "Round Rock",
    "city": "Round Rock",
    "state": "TX",
@@ -14628,7 +14628,7 @@
   {
    "id": "rc:2600-Gattis-School-Rd,-Unit-104,-Round-Rock,-TX-78664",
    "mode": "rent",
-   "address": "2600 Gattis School Rd",
+   "address": "2600 Gattis School Rd Unit 104",
    "neighborhood": "Round Rock",
    "city": "Round Rock",
    "state": "TX",
@@ -14889,7 +14889,7 @@
   {
    "id": "rc:906-Quartz-Ct,-Unit-501,-Cedar-Park,-TX-78613",
    "mode": "rent",
-   "address": "906 Quartz Ct",
+   "address": "906 Quartz Ct Unit 501",
    "neighborhood": "Cedar Park",
    "city": "Cedar Park",
    "state": "TX",
@@ -14918,7 +14918,7 @@
   {
    "id": "rc:13337-Water-Oak-Ln,-Unit-B,-Austin,-TX-78729",
    "mode": "rent",
-   "address": "13337 Water Oak Ln",
+   "address": "13337 Water Oak Ln Unit B",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -15033,7 +15033,7 @@
   {
    "id": "rc:13500-Cibolo-Trce,-Unit-94,-Austin,-TX-78717",
    "mode": "rent",
-   "address": "13500 Cibolo Trce",
+   "address": "13500 Cibolo Trce Unit 94",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -15120,7 +15120,7 @@
   {
    "id": "rc:1850-Settlers-Glen-Dr,-Unit-303,-Round-Rock,-TX-78665",
    "mode": "rent",
-   "address": "1850 Settlers Glen Dr",
+   "address": "1850 Settlers Glen Dr Unit 303",
    "neighborhood": "Round Rock",
    "city": "Round Rock",
    "state": "TX",
@@ -15409,7 +15409,7 @@
   {
    "id": "rc:507-Burlwood-Ct,-Unit-B,-Round-Rock,-TX-78664",
    "mode": "rent",
-   "address": "507 Burlwood Ct",
+   "address": "507 Burlwood Ct Unit B",
    "neighborhood": "Round Rock",
    "city": "Round Rock",
    "state": "TX",
@@ -15438,7 +15438,7 @@
   {
    "id": "rc:3810-Brushy-Creek-Rd,-Unit-88,-Cedar-Park,-TX-78613",
    "mode": "rent",
-   "address": "3810 Brushy Creek Rd",
+   "address": "3810 Brushy Creek Rd Unit 88",
    "neighborhood": "Cedar Park",
    "city": "Cedar Park",
    "state": "TX",
@@ -15901,7 +15901,7 @@
   {
    "id": "rc:14001-Avery-Ranch-Blvd,-Unit-601,-Austin,-TX-78717",
    "mode": "rent",
-   "address": "14001 Avery Ranch Blvd",
+   "address": "14001 Avery Ranch Blvd Unit 601",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -16133,7 +16133,7 @@
   {
    "id": "rc:3451-Mayfield-Ranch-Blvd,-Unit-505,-Round-Rock,-TX-78681",
    "mode": "rent",
-   "address": "3451 Mayfield Ranch Blvd",
+   "address": "3451 Mayfield Ranch Blvd Unit 505",
    "neighborhood": "Round Rock",
    "city": "Round Rock",
    "state": "TX",
@@ -16162,7 +16162,7 @@
   {
    "id": "rc:9202-Moonstone-Dr,-Unit-17,-Austin,-TX-78729",
    "mode": "rent",
-   "address": "9202 Moonstone Dr",
+   "address": "9202 Moonstone Dr Unit 17",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -16249,7 +16249,7 @@
   {
    "id": "rc:607-Misty-Morning-Way,-Unit-A,-Round-Rock,-TX-78664",
    "mode": "rent",
-   "address": "607 Misty Morning Way",
+   "address": "607 Misty Morning Way Unit A",
    "neighborhood": "Round Rock",
    "city": "Round Rock",
    "state": "TX",
@@ -16365,7 +16365,7 @@
   {
    "id": "rc:8101-Tuscarora-Trl,-Unit-B,-Austin,-TX-78729",
    "mode": "rent",
-   "address": "8101 Tuscarora Trl",
+   "address": "8101 Tuscarora Trl Unit B",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -16510,7 +16510,7 @@
   {
    "id": "rc:207-Marvin-Cv,-Unit-207,-Hutto,-TX-78634",
    "mode": "rent",
-   "address": "207 Marvin Cv",
+   "address": "207 Marvin Cv Unit 207",
    "neighborhood": "Hutto",
    "city": "Hutto",
    "state": "TX",
@@ -16568,7 +16568,7 @@
   {
    "id": "rc:705-Apache-Trl,-Apt-314,-Leander,-TX-78641",
    "mode": "rent",
-   "address": "705 Apache Trl",
+   "address": "705 Apache Trl Apt 314",
    "neighborhood": "Leander",
    "city": "Leander",
    "state": "TX",
@@ -17464,7 +17464,7 @@
   {
    "id": "rc:1015-E-Yager-Ln,-Unit-187,-Austin,-TX-78753",
    "mode": "rent",
-   "address": "1015 E Yager Ln",
+   "address": "1015 E Yager Ln Unit 187",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -18937,7 +18937,7 @@
   {
    "id": "rc:5012-Duval-St,-Apt-204,-Austin,-TX-78751",
    "mode": "rent",
-   "address": "5012 Duval St",
+   "address": "5012 Duval St Apt 204",
    "neighborhood": "North Loop",
    "city": "Austin",
    "state": "TX",
@@ -20004,7 +20004,7 @@
   {
    "id": "rc:2505-Enfield-Rd,-Apt-12,-Austin,-TX-78703",
    "mode": "rent",
-   "address": "2505 Enfield Rd",
+   "address": "2505 Enfield Rd Apt 12",
    "neighborhood": "Austin",
    "city": "Austin",
    "state": "TX",
@@ -20787,7 +20787,7 @@
   {
    "id": "rc:100-Nelray-Blvd,-Unit-A,-Austin,-TX-78751",
    "mode": "rent",
-   "address": "100 Nelray Blvd",
+   "address": "100 Nelray Blvd Unit A",
    "neighborhood": "North Loop",
    "city": "Austin",
    "state": "TX",
@@ -20960,7 +20960,7 @@
   {
    "id": "rc:1581-FM-1626,-Unit-200,-Buda,-TX-78610",
    "mode": "rent",
-   "address": "1581 FM 1626",
+   "address": "1581 FM 1626 Unit 200",
    "neighborhood": "Buda",
    "city": "Buda",
    "state": "TX",
@@ -21076,7 +21076,7 @@
   {
    "id": "rc:308-Mary-St,-Unit-A,-Buda,-TX-78610",
    "mode": "rent",
-   "address": "308 Mary St",
+   "address": "308 Mary St Unit A",
    "neighborhood": "Buda",
    "city": "Buda",
    "state": "TX",
@@ -21191,7 +21191,7 @@
   {
    "id": "rc:1278-Cabelas-Dr,-Apt-537,-Buda,-TX-78610",
    "mode": "rent",
-   "address": "1278 Cabelas Dr",
+   "address": "1278 Cabelas Dr Apt 537",
    "neighborhood": "Buda",
    "city": "Buda",
    "state": "TX",
@@ -21248,7 +21248,7 @@
   {
    "id": "rc:1278-Cabelas-Dr,-Apt-1433,-Buda,-TX-78610",
    "mode": "rent",
-   "address": "1278 Cabelas Dr",
+   "address": "1278 Cabelas Dr Apt 1433",
    "neighborhood": "Buda",
    "city": "Buda",
    "state": "TX",
@@ -21334,7 +21334,7 @@
   {
    "id": "rc:1278-Cabelas-Dr,-Apt-1231,-Buda,-TX-78610",
    "mode": "rent",
-   "address": "1278 Cabelas Dr",
+   "address": "1278 Cabelas Dr Apt 1231",
    "neighborhood": "Buda",
    "city": "Buda",
    "state": "TX",
@@ -21391,7 +21391,7 @@
   {
    "id": "rc:1278-Cabelas-Dr,-Apt-726,-Buda,-TX-78610",
    "mode": "rent",
-   "address": "1278 Cabelas Dr",
+   "address": "1278 Cabelas Dr Apt 726",
    "neighborhood": "Buda",
    "city": "Buda",
    "state": "TX",
@@ -21419,7 +21419,7 @@
   {
    "id": "rc:1278-Cabelas-Dr,-Apt-1017,-Buda,-TX-78610",
    "mode": "rent",
-   "address": "1278 Cabelas Dr",
+   "address": "1278 Cabelas Dr Apt 1017",
    "neighborhood": "Buda",
    "city": "Buda",
    "state": "TX",
@@ -21476,7 +21476,7 @@
   {
    "id": "rc:199-Schrader-Dr,-Unit-A,-Buda,-TX-78610",
    "mode": "rent",
-   "address": "199 Schrader Dr",
+   "address": "199 Schrader Dr Unit A",
    "neighborhood": "Buda",
    "city": "Buda",
    "state": "TX",
@@ -21782,7 +21782,7 @@
   {
    "id": "rc:15057-Hesperian-Blvd,-Apt-9,-San-Leandro,-CA-94578",
    "mode": "buy",
-   "address": "15057 Hesperian Blvd",
+   "address": "15057 Hesperian Blvd Apt 9",
    "neighborhood": "San Leandro",
    "city": "San Leandro",
    "state": "CA",
@@ -21963,7 +21963,7 @@
   {
    "id": "rc:625-Madison-St,-Apt-107,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "625 Madison St",
+   "address": "625 Madison St Apt 107",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -22145,7 +22145,7 @@
   {
    "id": "rc:1201-Pine-St,-Unit-363,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "1201 Pine St",
+   "address": "1201 Pine St Unit 363",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -22182,7 +22182,7 @@
   {
    "id": "rc:77-Fairmount-Ave,-Apt-220,-Oakland,-CA-94611",
    "mode": "buy",
-   "address": "77 Fairmount Ave",
+   "address": "77 Fairmount Ave Apt 220",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -22254,7 +22254,7 @@
   {
    "id": "rc:801-Franklin-St,-Apt-205,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "801 Franklin St",
+   "address": "801 Franklin St Apt 205",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -22473,7 +22473,7 @@
   {
    "id": "rc:3477-Boston-Ave,-Unit-4,-Oakland,-CA-94602",
    "mode": "buy",
-   "address": "3477 Boston Ave",
+   "address": "3477 Boston Ave Unit 4",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -22634,7 +22634,7 @@
   {
    "id": "rc:988-Franklin-St,-Apt-601,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "988 Franklin St",
+   "address": "988 Franklin St Apt 601",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -22824,7 +22824,7 @@
   {
    "id": "rc:28958-Parkwood-Ln,-Unit-68,-Hayward,-CA-94544",
    "mode": "buy",
-   "address": "28958 Parkwood Ln",
+   "address": "28958 Parkwood Ln Unit 68",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -22861,7 +22861,7 @@
   {
    "id": "rc:3550-Buttonwood-Ter,-Apt-111,-Fremont,-CA-94536",
    "mode": "buy",
-   "address": "3550 Buttonwood Ter",
+   "address": "3550 Buttonwood Ter Apt 111",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -23072,7 +23072,7 @@
   {
    "id": "rc:3768-Capitol-Ave,-Unit-516B,-Fremont,-CA-94538",
    "mode": "buy",
-   "address": "3768 Capitol Ave",
+   "address": "3768 Capitol Ave Unit 516B",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -23109,7 +23109,7 @@
   {
    "id": "rc:5400-Mountain-Blvd,-Apt-120,-Oakland,-CA-94619",
    "mode": "buy",
-   "address": "5400 Mountain Blvd",
+   "address": "5400 Mountain Blvd Apt 120",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -23233,7 +23233,7 @@
   {
    "id": "rc:515-Canyon-Oaks-Dr,-Apt-F,-Oakland,-CA-94605",
    "mode": "buy",
-   "address": "515 Canyon Oaks Dr",
+   "address": "515 Canyon Oaks Dr Apt F",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -23307,7 +23307,7 @@
   {
    "id": "rc:38500-Paseo-Padre-Pkwy,-Apt-313,-Fremont,-CA-94536",
    "mode": "buy",
-   "address": "38500 Paseo Padre Pkwy",
+   "address": "38500 Paseo Padre Pkwy Apt 313",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -23476,7 +23476,7 @@
   {
    "id": "rc:20488-Stevens-Creek-Blvd,-Apt-1607,-Cupertino,-CA-95014",
    "mode": "buy",
-   "address": "20488 Stevens Creek Blvd",
+   "address": "20488 Stevens Creek Blvd Apt 1607",
    "neighborhood": "Cupertino",
    "city": "Cupertino",
    "state": "CA",
@@ -23513,7 +23513,7 @@
   {
    "id": "rc:505-Cypress-Point-Dr,-Unit-45,-Mountain-View,-CA-94043",
    "mode": "buy",
-   "address": "505 Cypress Point Dr",
+   "address": "505 Cypress Point Dr Unit 45",
    "neighborhood": "Mountain View",
    "city": "Mountain View",
    "state": "CA",
@@ -23579,7 +23579,7 @@
   {
    "id": "rc:255-3rd-St,-Apt-206,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "255 3rd St",
+   "address": "255 3rd St Apt 206",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -23616,7 +23616,7 @@
   {
    "id": "rc:38228-Paseo-Padre-Pkwy,-Apt-18,-Fremont,-CA-94536",
    "mode": "buy",
-   "address": "38228 Paseo Padre Pkwy",
+   "address": "38228 Paseo Padre Pkwy Apt 18",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -23653,7 +23653,7 @@
   {
    "id": "rc:5400-Mountain-Blvd,-Apt-340,-Oakland,-CA-94619",
    "mode": "buy",
-   "address": "5400 Mountain Blvd",
+   "address": "5400 Mountain Blvd Apt 340",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -23822,7 +23822,7 @@
   {
    "id": "rc:1428-Madison-St,-Apt-104,-Oakland,-CA-94612",
    "mode": "buy",
-   "address": "1428 Madison St",
+   "address": "1428 Madison St Apt 104",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -24236,7 +24236,7 @@
   {
    "id": "rc:1-Embarcadero-W,-Apt-354,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "1 Embarcadero W",
+   "address": "1 Embarcadero W Apt 354",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -24273,7 +24273,7 @@
   {
    "id": "rc:1201-Pine-St,-Unit-315,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "1201 Pine St",
+   "address": "1201 Pine St Unit 315",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -24339,7 +24339,7 @@
   {
    "id": "rc:1511-Jefferson-St,-Ph-12,-Oakland,-CA-94612",
    "mode": "buy",
-   "address": "1511 Jefferson St",
+   "address": "1511 Jefferson St Ph 12",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -24632,7 +24632,7 @@
   {
    "id": "rc:965-Shorepoint-Ct,-Apt-211,-Alameda,-CA-94501",
    "mode": "buy",
-   "address": "965 Shorepoint Ct",
+   "address": "965 Shorepoint Ct Apt 211",
    "neighborhood": "Alameda",
    "city": "Alameda",
    "state": "CA",
@@ -24785,7 +24785,7 @@
   {
    "id": "rc:2115-Central-Ave,-Apt-5,-Alameda,-CA-94501",
    "mode": "buy",
-   "address": "2115 Central Ave",
+   "address": "2115 Central Ave Apt 5",
    "neighborhood": "Alameda",
    "city": "Alameda",
    "state": "CA",
@@ -24851,7 +24851,7 @@
   {
    "id": "rc:42111-Osgood-Rd,-Unit-411,-Fremont,-CA-94539",
    "mode": "buy",
-   "address": "42111 Osgood Rd",
+   "address": "42111 Osgood Rd Unit 411",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -24888,7 +24888,7 @@
   {
    "id": "rc:260-Industrial-Pkwy,-Apt-38,-Hayward,-CA-94544",
    "mode": "buy",
-   "address": "260 Industrial Pkwy",
+   "address": "260 Industrial Pkwy Apt 38",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -25099,7 +25099,7 @@
   {
    "id": "rc:21062-Gary-Dr,-Apt-102,-Hayward,-CA-94546",
    "mode": "buy",
-   "address": "21062 Gary Dr",
+   "address": "21062 Gary Dr Apt 102",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -25173,7 +25173,7 @@
   {
    "id": "rc:28930-Parkridge-Loop,-Unit-106,-Hayward,-CA-94544",
    "mode": "buy",
-   "address": "28930 Parkridge Loop",
+   "address": "28930 Parkridge Loop Unit 106",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -25210,7 +25210,7 @@
   {
    "id": "rc:47112-Warm-Springs-Blvd,-Apt-216,-Fremont,-CA-94539",
    "mode": "buy",
-   "address": "47112 Warm Springs Blvd",
+   "address": "47112 Warm Springs Blvd Apt 216",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -25313,7 +25313,7 @@
   {
    "id": "rc:322-Hanover-Ave,-Apt-511,-Oakland,-CA-94606",
    "mode": "buy",
-   "address": "322 Hanover Ave",
+   "address": "322 Hanover Ave Apt 511",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -25379,7 +25379,7 @@
   {
    "id": "rc:28928-Parkridge-Loop,-Unit-105,-Hayward,-CA-94544",
    "mode": "buy",
-   "address": "28928 Parkridge Loop",
+   "address": "28928 Parkridge Loop Unit 105",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -25540,7 +25540,7 @@
   {
    "id": "rc:1139-Milan-Ter,-Unit-5,-Sunnyvale,-CA-94089",
    "mode": "buy",
-   "address": "1139 Milan Ter",
+   "address": "1139 Milan Ter Unit 5",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -25577,7 +25577,7 @@
   {
    "id": "rc:450-First-St,-Unit-202,-Los-Altos,-CA-94022",
    "mode": "buy",
-   "address": "450 First St",
+   "address": "450 First St Unit 202",
    "neighborhood": "Los Altos",
    "city": "Los Altos",
    "state": "CA",
@@ -25643,7 +25643,7 @@
   {
    "id": "rc:450-First-St,-Unit-109,-Los-Altos,-CA-94022",
    "mode": "buy",
-   "address": "450 First St",
+   "address": "450 First St Unit 109",
    "neighborhood": "Los Altos",
    "city": "Los Altos",
    "state": "CA",
@@ -25680,7 +25680,7 @@
   {
    "id": "rc:450-First-St,-Unit-108,-Los-Altos,-CA-94022",
    "mode": "buy",
-   "address": "450 First St",
+   "address": "450 First St Unit 108",
    "neighborhood": "Los Altos",
    "city": "Los Altos",
    "state": "CA",
@@ -25775,7 +25775,7 @@
   {
    "id": "rc:450-First-St,-Unit-106,-Los-Altos,-CA-94022",
    "mode": "buy",
-   "address": "450 First St",
+   "address": "450 First St Unit 106",
    "neighborhood": "Los Altos",
    "city": "Los Altos",
    "state": "CA",
@@ -25915,7 +25915,7 @@
   {
    "id": "rc:1730-Halford-Ave,-Apt-247,-Santa-Clara,-CA-95051",
    "mode": "buy",
-   "address": "1730 Halford Ave",
+   "address": "1730 Halford Ave Apt 247",
    "neighborhood": "Santa Clara",
    "city": "Santa Clara",
    "state": "CA",
@@ -25952,7 +25952,7 @@
   {
    "id": "rc:450-First-St,-Unit-208,-Los-Altos,-CA-94022",
    "mode": "buy",
-   "address": "450 First St",
+   "address": "450 First St Unit 208",
    "neighborhood": "Los Altos",
    "city": "Los Altos",
    "state": "CA",
@@ -25989,7 +25989,7 @@
   {
    "id": "rc:4388-El-Camino-Real,-Unit-309,-Los-Altos,-CA-94022",
    "mode": "buy",
-   "address": "4388 El Camino Real",
+   "address": "4388 El Camino Real Unit 309",
    "neighborhood": "Los Altos",
    "city": "Los Altos",
    "state": "CA",
@@ -26026,7 +26026,7 @@
   {
    "id": "rc:255-S-Rengstorff-Ave,-Apt-173,-Mountain-View,-CA-94040",
    "mode": "buy",
-   "address": "255 S Rengstorff Ave",
+   "address": "255 S Rengstorff Ave Apt 173",
    "neighborhood": "Mountain View",
    "city": "Mountain View",
    "state": "CA",
@@ -26063,7 +26063,7 @@
   {
    "id": "rc:401-Kara-2b-Ter,-Unit-2PLAN,-Sunnyvale,-CA-94089",
    "mode": "buy",
-   "address": "401 Kara 2b Ter",
+   "address": "401 Kara 2b Ter Unit 2PLAN",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -26187,7 +26187,7 @@
   {
    "id": "rc:40425-Chapel-Way,-Apt-315,-Fremont,-CA-94538",
    "mode": "buy",
-   "address": "40425 Chapel Way",
+   "address": "40425 Chapel Way Apt 315",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -26377,7 +26377,7 @@
   {
    "id": "rc:260-Brooklyn-Basin-Way,-Unit-556,-Oakland,-CA-94606",
    "mode": "buy",
-   "address": "260 Brooklyn Basin Way",
+   "address": "260 Brooklyn Basin Way Unit 556",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -26414,7 +26414,7 @@
   {
    "id": "rc:39078-Guardino-Dr,-Apt-107,-Fremont,-CA-94538",
    "mode": "buy",
-   "address": "39078 Guardino Dr",
+   "address": "39078 Guardino Dr Apt 107",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -26546,7 +26546,7 @@
   {
    "id": "rc:989-Webster-St,-Apt-645,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "989 Webster St",
+   "address": "989 Webster St Apt 645",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -26620,7 +26620,7 @@
   {
    "id": "rc:34709-Alvarado-Niles-Rd,-Apt-4,-Union-City,-CA-94587",
    "mode": "buy",
-   "address": "34709 Alvarado Niles Rd",
+   "address": "34709 Alvarado Niles Rd Apt 4",
    "neighborhood": "Union City",
    "city": "Union City",
    "state": "CA",
@@ -26686,7 +26686,7 @@
   {
    "id": "rc:1515-14th-Ave,-Apt-403,-Oakland,-CA-94606",
    "mode": "buy",
-   "address": "1515 14th Ave",
+   "address": "1515 14th Ave Apt 403",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -26723,7 +26723,7 @@
   {
    "id": "rc:989-Webster-St,-Apt-651,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "989 Webster St",
+   "address": "989 Webster St Apt 651",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -26921,7 +26921,7 @@
   {
    "id": "rc:485-Canyon-Oaks-Dr,-Apt-J,-Oakland,-CA-94605",
    "mode": "buy",
-   "address": "485 Canyon Oaks Dr",
+   "address": "485 Canyon Oaks Dr Apt J",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -27189,7 +27189,7 @@
   {
    "id": "rc:260-Brooklyn-Basin-Way,-Unit-533,-Oakland,-CA-94606",
    "mode": "buy",
-   "address": "260 Brooklyn Basin Way",
+   "address": "260 Brooklyn Basin Way Unit 533",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -27292,7 +27292,7 @@
   {
    "id": "rc:29599-Vanderbilt-St,-Apt-204,-Hayward,-CA-94544",
    "mode": "buy",
-   "address": "29599 Vanderbilt St",
+   "address": "29599 Vanderbilt St Apt 204",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -27358,7 +27358,7 @@
   {
    "id": "rc:177-19th-St,-Apt-11C,-Oakland,-CA-94612",
    "mode": "buy",
-   "address": "177 19th St",
+   "address": "177 19th St Apt 11C",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -27482,7 +27482,7 @@
   {
    "id": "rc:400-Davis-St,-Apt-301,-San-Leandro,-CA-94577",
    "mode": "buy",
-   "address": "400 Davis St",
+   "address": "400 Davis St Apt 301",
    "neighborhood": "San Leandro",
    "city": "San Leandro",
    "state": "CA",
@@ -27614,7 +27614,7 @@
   {
    "id": "rc:21062-Gary-Dr,-Apt-107,-Hayward,-CA-94546",
    "mode": "buy",
-   "address": "21062 Gary Dr",
+   "address": "21062 Gary Dr Apt 107",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -27915,7 +27915,7 @@
   {
    "id": "rc:21062-Gary-Dr,-Apt-217,-Hayward,-CA-94546",
    "mode": "buy",
-   "address": "21062 Gary Dr",
+   "address": "21062 Gary Dr Apt 217",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -28324,7 +28324,7 @@
   {
    "id": "rc:62-Pearce-Mitchell-Pl,-Unit-62,-Stanford,-CA-94305",
    "mode": "buy",
-   "address": "62 Pearce Mitchell Pl",
+   "address": "62 Pearce Mitchell Pl Unit 62",
    "neighborhood": "Stanford",
    "city": "Stanford",
    "state": "CA",
@@ -28390,7 +28390,7 @@
   {
    "id": "rc:1033-Crestview-Dr,-Apt-110,-Mountain-View,-CA-94040",
    "mode": "buy",
-   "address": "1033 Crestview Dr",
+   "address": "1033 Crestview Dr Apt 110",
    "neighborhood": "Mountain View",
    "city": "Mountain View",
    "state": "CA",
@@ -28456,7 +28456,7 @@
   {
    "id": "rc:2601-Cortez-Dr,-Unit-5101,-Santa-Clara,-CA-95051",
    "mode": "buy",
-   "address": "2601 Cortez Dr",
+   "address": "2601 Cortez Dr Unit 5101",
    "neighborhood": "Santa Clara",
    "city": "Santa Clara",
    "state": "CA",
@@ -28872,7 +28872,7 @@
   {
    "id": "rc:39951-Fremont-Blvd,-Apt-120,-Fremont,-CA-94538",
    "mode": "buy",
-   "address": "39951 Fremont Blvd",
+   "address": "39951 Fremont Blvd Apt 120",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -29231,7 +29231,7 @@
   {
    "id": "rc:260-Brooklyn-Basin-Way,-Unit-419,-Oakland,-CA-94606",
    "mode": "buy",
-   "address": "260 Brooklyn Basin Way",
+   "address": "260 Brooklyn Basin Way Unit 419",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -29411,7 +29411,7 @@
   {
    "id": "rc:585-9th-St,-Unit-335,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "585 9th St",
+   "address": "585 9th St Unit 335",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -29667,7 +29667,7 @@
   {
    "id": "rc:551-Jean-St,-Apt-410,-Oakland,-CA-94610",
    "mode": "buy",
-   "address": "551 Jean St",
+   "address": "551 Jean St Apt 410",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -29778,7 +29778,7 @@
   {
    "id": "rc:3418-Inspiration-Way,-Unit-403,-Fremont,-CA-94538",
    "mode": "buy",
-   "address": "3418 Inspiration Way",
+   "address": "3418 Inspiration Way Unit 403",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -29918,7 +29918,7 @@
   {
    "id": "rc:3768-Capitol-Ave,-Unit-415B,-Fremont,-CA-94538",
    "mode": "buy",
-   "address": "3768 Capitol Ave",
+   "address": "3768 Capitol Ave Unit 415B",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -29984,7 +29984,7 @@
   {
    "id": "rc:585-9th-St,-Unit-551,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "585 9th St",
+   "address": "585 9th St Unit 551",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -30050,7 +30050,7 @@
   {
    "id": "rc:683-Newbury-Ln,-Apt-274,-Hayward,-CA-94544",
    "mode": "buy",
-   "address": "683 Newbury Ln",
+   "address": "683 Newbury Ln Apt 274",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -30190,7 +30190,7 @@
   {
    "id": "rc:16006-E-14th-St,-Apt-204,-Ashland,-CA-94578",
    "mode": "buy",
-   "address": "16006 E 14th St",
+   "address": "16006 E 14th St Apt 204",
    "neighborhood": "Ashland",
    "city": "Ashland",
    "state": "CA",
@@ -30293,7 +30293,7 @@
   {
    "id": "rc:25850-Kay-Ave,-Apt-229,-Hayward,-CA-94545",
    "mode": "buy",
-   "address": "25850 Kay Ave",
+   "address": "25850 Kay Ave Apt 229",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -30578,7 +30578,7 @@
   {
    "id": "rc:3891-Vanguard-Cmn,-Unit-1004,-Fremont,-CA-94538",
    "mode": "buy",
-   "address": "3891 Vanguard Cmn",
+   "address": "3891 Vanguard Cmn Unit 1004",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -30731,7 +30731,7 @@
   {
    "id": "rc:1451-13th-St,-Ste-1,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "1451 13th St",
+   "address": "1451 13th St Ste 1",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -30826,7 +30826,7 @@
   {
    "id": "rc:850-W-Grand-Ave,-Apt-17,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "850 W Grand Ave",
+   "address": "850 W Grand Ave Apt 17",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -30863,7 +30863,7 @@
   {
    "id": "rc:21239-Gary-Dr,-Unit-202E,-Hayward,-CA-94546",
    "mode": "buy",
-   "address": "21239 Gary Dr",
+   "address": "21239 Gary Dr Unit 202E",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -30987,7 +30987,7 @@
   {
    "id": "rc:177-19th-St,-Apt-11E,-Oakland,-CA-94612",
    "mode": "buy",
-   "address": "177 19th St",
+   "address": "177 19th St Apt 11E",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -31053,7 +31053,7 @@
   {
    "id": "rc:3663-Oakwood-Ter,-Apt-211,-Fremont,-CA-94536",
    "mode": "buy",
-   "address": "3663 Oakwood Ter",
+   "address": "3663 Oakwood Ter Apt 211",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -31177,7 +31177,7 @@
   {
    "id": "rc:28966-Parkridge-Loop,-Unit-116,-Hayward,-CA-94544",
    "mode": "buy",
-   "address": "28966 Parkridge Loop",
+   "address": "28966 Parkridge Loop Unit 116",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -31214,7 +31214,7 @@
   {
    "id": "rc:2029-Otis-Dr,-Apt-P,-Alameda,-CA-94501",
    "mode": "buy",
-   "address": "2029 Otis Dr",
+   "address": "2029 Otis Dr Apt P",
    "neighborhood": "Alameda",
    "city": "Alameda",
    "state": "CA",
@@ -31251,7 +31251,7 @@
   {
    "id": "rc:28931-Parkridge-Loop,-Unit-81,-Hayward,-CA-94544",
    "mode": "buy",
-   "address": "28931 Parkridge Loop",
+   "address": "28931 Parkridge Loop Unit 81",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -31412,7 +31412,7 @@
   {
    "id": "rc:608-Arcadia-Ter,-Unit-102,-Sunnyvale,-CA-94085",
    "mode": "buy",
-   "address": "608 Arcadia Ter",
+   "address": "608 Arcadia Ter Unit 102",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -31594,7 +31594,7 @@
   {
    "id": "rc:1065-Darwin-Ter,-Unit-3,-Sunnyvale,-CA-94085",
    "mode": "buy",
-   "address": "1065 Darwin Ter",
+   "address": "1065 Darwin Ter Unit 3",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -31631,7 +31631,7 @@
   {
    "id": "rc:1883-Agnew-Rd,-Unit-209,-Santa-Clara,-CA-95054",
    "mode": "buy",
-   "address": "1883 Agnew Rd",
+   "address": "1883 Agnew Rd Unit 209",
    "neighborhood": "Santa Clara",
    "city": "Santa Clara",
    "state": "CA",
@@ -31668,7 +31668,7 @@
   {
    "id": "rc:785-N-Fair-Oaks-Ave,-Apt-1,-Sunnyvale,-CA-94085",
    "mode": "buy",
-   "address": "785 N Fair Oaks Ave",
+   "address": "785 N Fair Oaks Ave Apt 1",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -31734,7 +31734,7 @@
   {
    "id": "rc:4388-El-Camino-Real,-Unit-130,-Los-Altos,-CA-94022",
    "mode": "buy",
-   "address": "4388 El Camino Real",
+   "address": "4388 El Camino Real Unit 130",
    "neighborhood": "Los Altos",
    "city": "Los Altos",
    "state": "CA",
@@ -31924,7 +31924,7 @@
   {
    "id": "rc:1430-Thrush-Ave,-Apt-12,-San-Leandro,-CA-94578",
    "mode": "buy",
-   "address": "1430 Thrush Ave",
+   "address": "1430 Thrush Ave Apt 12",
    "neighborhood": "San Leandro",
    "city": "San Leandro",
    "state": "CA",
@@ -31990,7 +31990,7 @@
   {
    "id": "rc:656-Foster-Ct,-Apt-2,-Hayward,-CA-94544",
    "mode": "buy",
-   "address": "656 Foster Ct",
+   "address": "656 Foster Ct Apt 2",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -32027,7 +32027,7 @@
   {
    "id": "rc:850-W-Grand-Ave,-Apt-14,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "850 W Grand Ave",
+   "address": "850 W Grand Ave Apt 14",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -32130,7 +32130,7 @@
   {
    "id": "rc:39975-Cedar-Blvd,-Unit-130,-Newark,-CA-94560",
    "mode": "buy",
-   "address": "39975 Cedar Blvd",
+   "address": "39975 Cedar Blvd Unit 130",
    "neighborhood": "Newark",
    "city": "Newark",
    "state": "CA",
@@ -32254,7 +32254,7 @@
   {
    "id": "rc:6386-Buena-Vista-Dr,-Unit-B,-Newark,-CA-94560",
    "mode": "buy",
-   "address": "6386 Buena Vista Dr",
+   "address": "6386 Buena Vista Dr Unit B",
    "neighborhood": "Newark",
    "city": "Newark",
    "state": "CA",
@@ -32291,7 +32291,7 @@
   {
    "id": "rc:1510-E-St,-Apt-22,-Hayward,-CA-94541",
    "mode": "buy",
-   "address": "1510 E St",
+   "address": "1510 E St Apt 22",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -32357,7 +32357,7 @@
   {
    "id": "rc:150-Pearl-St,-Apt-222,-Oakland,-CA-94611",
    "mode": "buy",
-   "address": "150 Pearl St",
+   "address": "150 Pearl St Apt 222",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -32423,7 +32423,7 @@
   {
    "id": "rc:1451-13th-St,-Ste-5,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "1451 13th St",
+   "address": "1451 13th St Ste 5",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -32460,7 +32460,7 @@
   {
    "id": "rc:303-Adams-St,-Apt-109,-Oakland,-CA-94610",
    "mode": "buy",
-   "address": "303 Adams St",
+   "address": "303 Adams St Apt 109",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -32526,7 +32526,7 @@
   {
    "id": "rc:311-Oak-St,-Apt-842,-Oakland,-CA-94607",
    "mode": "buy",
-   "address": "311 Oak St",
+   "address": "311 Oak St Apt 842",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -32832,7 +32832,7 @@
   {
    "id": "rc:260-Brooklyn-Basin-Way,-Unit-437,-Oakland,-CA-94606",
    "mode": "buy",
-   "address": "260 Brooklyn Basin Way",
+   "address": "260 Brooklyn Basin Way Unit 437",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -33125,7 +33125,7 @@
   {
    "id": "rc:1438-Lakeshore-Ave,-Apt-6,-Oakland,-CA-94606",
    "mode": "buy",
-   "address": "1438 Lakeshore Ave",
+   "address": "1438 Lakeshore Ave Apt 6",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -33344,7 +33344,7 @@
   {
    "id": "rc:45228-Fremont-Blvd,-Unit-1000,-Fremont,-CA-94538",
    "mode": "buy",
-   "address": "45228 Fremont Blvd",
+   "address": "45228 Fremont Blvd Unit 1000",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -33484,7 +33484,7 @@
   {
    "id": "rc:685-Dartmore-Ln,-Apt-365,-Hayward,-CA-94544",
    "mode": "buy",
-   "address": "685 Dartmore Ln",
+   "address": "685 Dartmore Ln Apt 365",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -33607,7 +33607,7 @@
   {
    "id": "rc:535-Everett-Ave,-Apt-208,-Palo-Alto,-CA-94301",
    "mode": "rent",
-   "address": "535 Everett Ave",
+   "address": "535 Everett Ave Apt 208",
    "neighborhood": "Palo Alto",
    "city": "Palo Alto",
    "state": "CA",
@@ -33635,7 +33635,7 @@
   {
    "id": "rc:2650-W-El-Camino-Real,-Apt-2221,-Mountain-View,-CA-94040",
    "mode": "rent",
-   "address": "2650 W El Camino Real",
+   "address": "2650 W El Camino Real Apt 2221",
    "neighborhood": "Mountain View",
    "city": "Mountain View",
    "state": "CA",
@@ -33663,7 +33663,7 @@
   {
    "id": "rc:2650-W-El-Camino-Real,-Unit-1209,-Mountain-View,-CA-94040",
    "mode": "rent",
-   "address": "2650 W El Camino Real",
+   "address": "2650 W El Camino Real Unit 1209",
    "neighborhood": "Mountain View",
    "city": "Mountain View",
    "state": "CA",
@@ -33777,7 +33777,7 @@
   {
    "id": "rc:251-Brandon-St,-Apt-185,-San-Jose,-CA-95134",
    "mode": "rent",
-   "address": "251 Brandon St",
+   "address": "251 Brandon St Apt 185",
    "neighborhood": "San Jose",
    "city": "San Jose",
    "state": "CA",
@@ -33863,7 +33863,7 @@
   {
    "id": "rc:251-Brandon-St,-Apt-394,-San-Jose,-CA-95134",
    "mode": "rent",
-   "address": "251 Brandon St",
+   "address": "251 Brandon St Apt 394",
    "neighborhood": "San Jose",
    "city": "San Jose",
    "state": "CA",
@@ -34006,7 +34006,7 @@
   {
    "id": "rc:251-Brandon-St,-Apt-391,-San-Jose,-CA-95134",
    "mode": "rent",
-   "address": "251 Brandon St",
+   "address": "251 Brandon St Apt 391",
    "neighborhood": "San Jose",
    "city": "San Jose",
    "state": "CA",
@@ -34063,7 +34063,7 @@
   {
    "id": "rc:963-E-El-Camino-Real,-Unit-631,-Sunnyvale,-CA-94087",
    "mode": "rent",
-   "address": "963 E El Camino Real",
+   "address": "963 E El Camino Real Unit 631",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -34120,7 +34120,7 @@
   {
    "id": "rc:251-Brandon-St,-Apt-160,-San-Jose,-CA-95134",
    "mode": "rent",
-   "address": "251 Brandon St",
+   "address": "251 Brandon St Apt 160",
    "neighborhood": "San Jose",
    "city": "San Jose",
    "state": "CA",
@@ -34148,7 +34148,7 @@
   {
    "id": "rc:19608-Pruneridge-Ave,-Apt-8104,-Cupertino,-CA-95014",
    "mode": "rent",
-   "address": "19608 Pruneridge Ave",
+   "address": "19608 Pruneridge Ave Apt 8104",
    "neighborhood": "Cupertino",
    "city": "Cupertino",
    "state": "CA",
@@ -34320,7 +34320,7 @@
   {
    "id": "rc:2700-W-El-Camino-Real,-Apt-443,-Mountain-View,-CA-94040",
    "mode": "rent",
-   "address": "2700 W El Camino Real",
+   "address": "2700 W El Camino Real Apt 443",
    "neighborhood": "Mountain View",
    "city": "Mountain View",
    "state": "CA",
@@ -34521,7 +34521,7 @@
   {
    "id": "rc:963-E-El-Camino-Real,-Unit-118,-Sunnyvale,-CA-94087",
    "mode": "rent",
-   "address": "963 E El Camino Real",
+   "address": "963 E El Camino Real Unit 118",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -34549,7 +34549,7 @@
   {
    "id": "rc:963-E-El-Camino-Real,-Unit-312,-Sunnyvale,-CA-94087",
    "mode": "rent",
-   "address": "963 E El Camino Real",
+   "address": "963 E El Camino Real Unit 312",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -34577,7 +34577,7 @@
   {
    "id": "rc:963-E-El-Camino-Real,-Unit-813,-Sunnyvale,-CA-94087",
    "mode": "rent",
-   "address": "963 E El Camino Real",
+   "address": "963 E El Camino Real Unit 813",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -34605,7 +34605,7 @@
   {
    "id": "rc:963-E-El-Camino-Real,-Unit-537,-Sunnyvale,-CA-94087",
    "mode": "rent",
-   "address": "963 E El Camino Real",
+   "address": "963 E El Camino Real Unit 537",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -34720,7 +34720,7 @@
   {
    "id": "rc:2700-W-El-Camino-Real,-Apt-123,-Mountain-View,-CA-94040",
    "mode": "rent",
-   "address": "2700 W El Camino Real",
+   "address": "2700 W El Camino Real Apt 123",
    "neighborhood": "Mountain View",
    "city": "Mountain View",
    "state": "CA",
@@ -34748,7 +34748,7 @@
   {
    "id": "rc:10301-Alpine-Dr,-Apt-3,-Cupertino,-CA-95014",
    "mode": "rent",
-   "address": "10301 Alpine Dr",
+   "address": "10301 Alpine Dr Apt 3",
    "neighborhood": "Cupertino",
    "city": "Cupertino",
    "state": "CA",
@@ -34805,7 +34805,7 @@
   {
    "id": "rc:20380-Stevens-Creek-Blvd,-Unit-2209,-Cupertino,-CA-95014",
    "mode": "rent",
-   "address": "20380 Stevens Creek Blvd",
+   "address": "20380 Stevens Creek Blvd Unit 2209",
    "neighborhood": "Cupertino",
    "city": "Cupertino",
    "state": "CA",
@@ -34862,7 +34862,7 @@
   {
    "id": "rc:19608-Pruneridge-Ave,-Apt-9106,-Cupertino,-CA-95014",
    "mode": "rent",
-   "address": "19608 Pruneridge Ave",
+   "address": "19608 Pruneridge Ave Apt 9106",
    "neighborhood": "Cupertino",
    "city": "Cupertino",
    "state": "CA",
@@ -34947,7 +34947,7 @@
   {
    "id": "rc:251-Brandon-St,-Apt-294,-San-Jose,-CA-95134",
    "mode": "rent",
-   "address": "251 Brandon St",
+   "address": "251 Brandon St Apt 294",
    "neighborhood": "San Jose",
    "city": "San Jose",
    "state": "CA",
@@ -34975,7 +34975,7 @@
   {
    "id": "rc:666-Reseda-Dr,-Apt-1,-Sunnyvale,-CA-94087",
    "mode": "rent",
-   "address": "666 Reseda Dr",
+   "address": "666 Reseda Dr Apt 1",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -35089,7 +35089,7 @@
   {
    "id": "rc:535-Everett-Ave,-Apt-607,-Palo-Alto,-CA-94301",
    "mode": "rent",
-   "address": "535 Everett Ave",
+   "address": "535 Everett Ave Apt 607",
    "neighborhood": "Palo Alto",
    "city": "Palo Alto",
    "state": "CA",
@@ -35491,7 +35491,7 @@
   {
    "id": "rc:311-Oak-St,-Ph-24,-Oakland,-CA-94607",
    "mode": "rent",
-   "address": "311 Oak St",
+   "address": "311 Oak St Ph 24",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -35604,7 +35604,7 @@
   {
    "id": "rc:1929-26th-Ave,-Apt-20,-Oakland,-CA-94601",
    "mode": "rent",
-   "address": "1929 26th Ave",
+   "address": "1929 26th Ave Apt 20",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -35943,7 +35943,7 @@
   {
    "id": "rc:2657-79th-Ave,-Apt-4,-Oakland,-CA-94605",
    "mode": "rent",
-   "address": "2657 79th Ave",
+   "address": "2657 79th Ave Apt 4",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -35971,7 +35971,7 @@
   {
    "id": "rc:31770-Alvarado-Blvd,-Apt-160,-Union-City,-CA-94587",
    "mode": "rent",
-   "address": "31770 Alvarado Blvd",
+   "address": "31770 Alvarado Blvd Apt 160",
    "neighborhood": "Union City",
    "city": "Union City",
    "state": "CA",
@@ -35999,7 +35999,7 @@
   {
    "id": "rc:889-Mowry-Ave,-Apt-105,-Fremont,-CA-94536",
    "mode": "rent",
-   "address": "889 Mowry Ave",
+   "address": "889 Mowry Ave Apt 105",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -36027,7 +36027,7 @@
   {
    "id": "rc:39600-Fremont-Blvd,-Unit-390-30,-Fremont,-CA-94538",
    "mode": "rent",
-   "address": "39600 Fremont Blvd",
+   "address": "39600 Fremont Blvd Unit 390-30",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -36195,7 +36195,7 @@
   {
    "id": "rc:39600-Fremont-Blvd,-Unit-229-07,-Fremont,-CA-94538",
    "mode": "rent",
-   "address": "39600 Fremont Blvd",
+   "address": "39600 Fremont Blvd Unit 229-07",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -36223,7 +36223,7 @@
   {
    "id": "rc:904-E-17th-St,-Unit-Downstairs,-Oakland,-CA-94606",
    "mode": "rent",
-   "address": "904 E 17th St",
+   "address": "904 E 17th St Unit Downstairs",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -36366,7 +36366,7 @@
   {
    "id": "rc:39600-Fremont-Blvd,-Unit-034-11,-Fremont,-CA-94538",
    "mode": "rent",
-   "address": "39600 Fremont Blvd",
+   "address": "39600 Fremont Blvd Unit 034-11",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -36595,7 +36595,7 @@
   {
    "id": "rc:37847-Niles-Blvd,-Apt-3,-Fremont,-CA-94536",
    "mode": "rent",
-   "address": "37847 Niles Blvd",
+   "address": "37847 Niles Blvd Apt 3",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -36623,7 +36623,7 @@
   {
    "id": "rc:39600-Fremont-Blvd,-Unit-350-33,-Fremont,-CA-94538",
    "mode": "rent",
-   "address": "39600 Fremont Blvd",
+   "address": "39600 Fremont Blvd Unit 350-33",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -36795,7 +36795,7 @@
   {
    "id": "rc:46728-Crawford-St,-Apt-21,-Fremont,-CA-94539",
    "mode": "rent",
-   "address": "46728 Crawford St",
+   "address": "46728 Crawford St Apt 21",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -36996,7 +36996,7 @@
   {
    "id": "rc:824-Peralta-St,-Apt-5,-Oakland,-CA-94607",
    "mode": "rent",
-   "address": "824 Peralta St",
+   "address": "824 Peralta St Apt 5",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -37533,7 +37533,7 @@
   {
    "id": "rc:2555-Foothill-Blvd,-Apt-312,-Oakland,-CA-94601",
    "mode": "rent",
-   "address": "2555 Foothill Blvd",
+   "address": "2555 Foothill Blvd Apt 312",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -37705,7 +37705,7 @@
   {
    "id": "rc:24339-Wilding-Way,-Unit-IN-LAW,-Hayward,-CA-94545",
    "mode": "rent",
-   "address": "24339 Wilding Way",
+   "address": "24339 Wilding Way Unit IN-LAW",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -37848,7 +37848,7 @@
   {
    "id": "rc:1441-Taylor-St,-Apt-402,-San-Francisco,-CA-94133",
    "mode": "rent",
-   "address": "1441 Taylor St",
+   "address": "1441 Taylor St Apt 402",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -37876,7 +37876,7 @@
   {
    "id": "rc:690-Market-St,-Unit-1704,-San-Francisco,-CA-94104",
    "mode": "rent",
-   "address": "690 Market St",
+   "address": "690 Market St Unit 1704",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -38047,7 +38047,7 @@
   {
    "id": "rc:1177-California-St,-Apt-1507,-San-Francisco,-CA-94108",
    "mode": "rent",
-   "address": "1177 California St",
+   "address": "1177 California St Apt 1507",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -38445,7 +38445,7 @@
   {
    "id": "rc:88-King-St,-Unit-114,-San-Francisco,-CA-94107",
    "mode": "rent",
-   "address": "88 King St",
+   "address": "88 King St Unit 114",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -38842,7 +38842,7 @@
   {
    "id": "rc:1150-Sacramento-St,-Apt-302,-San-Francisco,-CA-94108",
    "mode": "rent",
-   "address": "1150 Sacramento St",
+   "address": "1150 Sacramento St Apt 302",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -38956,7 +38956,7 @@
   {
    "id": "rc:550-Fell-St,-Apt-4,-San-Francisco,-CA-94102",
    "mode": "rent",
-   "address": "550 Fell St",
+   "address": "550 Fell St Apt 4",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -38983,7 +38983,7 @@
   {
    "id": "rc:338-Spear-St,-Unit-31B,-San-Francisco,-CA-94105",
    "mode": "rent",
-   "address": "338 Spear St",
+   "address": "338 Spear St Unit 31B",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -39381,7 +39381,7 @@
   {
    "id": "rc:50-Jerrold-Ave,-Apt-215,-San-Francisco,-CA-94124",
    "mode": "rent",
-   "address": "50 Jerrold Ave",
+   "address": "50 Jerrold Ave Apt 215",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -39549,7 +39549,7 @@
   {
    "id": "rc:1220-Jones-St,-Unit-401,-San-Francisco,-CA-94109",
    "mode": "rent",
-   "address": "1220 Jones St",
+   "address": "1220 Jones St Unit 401",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -39664,7 +39664,7 @@
   {
    "id": "rc:616-Natoma-St,-Unit-A,-San-Francisco,-CA-94103",
    "mode": "rent",
-   "address": "616 Natoma St",
+   "address": "616 Natoma St Unit A",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -39777,7 +39777,7 @@
   {
    "id": "rc:333-Bush-St,-Unit-4201,-San-Francisco,-CA-94104",
    "mode": "rent",
-   "address": "333 Bush St",
+   "address": "333 Bush St Unit 4201",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -39863,7 +39863,7 @@
   {
    "id": "rc:8200-Oceanview-Ter,-Apt-111,-San-Francisco,-CA-94132",
    "mode": "rent",
-   "address": "8200 Oceanview Ter",
+   "address": "8200 Oceanview Ter Apt 111",
    "neighborhood": "Daly City",
    "city": "San Francisco",
    "state": "CA",
@@ -39977,7 +39977,7 @@
   {
    "id": "rc:338-Main-St,-Unit-26C,-San-Francisco,-CA-94105",
    "mode": "rent",
-   "address": "338 Main St",
+   "address": "338 Main St Unit 26C",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -40290,7 +40290,7 @@
   {
    "id": "rc:219-Brannan-St,-Unit-18K,-San-Francisco,-CA-94107",
    "mode": "rent",
-   "address": "219 Brannan St",
+   "address": "219 Brannan St Unit 18K",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -40348,7 +40348,7 @@
   {
    "id": "rc:2033-Taraval-St,-Apt-202,-San-Francisco,-CA-94116",
    "mode": "rent",
-   "address": "2033 Taraval St",
+   "address": "2033 Taraval St Apt 202",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -40632,7 +40632,7 @@
   {
    "id": "rc:550-Sargent-St-Vw,-Unit-With,-San-Francisco,-CA-94132",
    "mode": "rent",
-   "address": "550 Sargent St Vw",
+   "address": "550 Sargent St Vw Unit With",
    "neighborhood": "San Francisco",
    "city": "San Francisco",
    "state": "CA",
@@ -40830,7 +40830,7 @@
   {
    "id": "rc:1999-Beach-Park-Blvd,-Unit-595,-Foster-City,-CA-94404",
    "mode": "rent",
-   "address": "1999 Beach Park Blvd",
+   "address": "1999 Beach Park Blvd Unit 595",
    "neighborhood": "Foster City",
    "city": "Foster City",
    "state": "CA",
@@ -40858,7 +40858,7 @@
   {
    "id": "rc:13866-Skyline-Blvd,-Unit-A,-Woodside,-CA-94062",
    "mode": "rent",
-   "address": "13866 Skyline Blvd",
+   "address": "13866 Skyline Blvd Unit A",
    "neighborhood": "Woodside",
    "city": "Woodside",
    "state": "CA",
@@ -40914,7 +40914,7 @@
   {
    "id": "rc:234-5th-Ave,-Apt-4,-Redwood-Estates,-CA-94063",
    "mode": "rent",
-   "address": "234 5th Ave",
+   "address": "234 5th Ave Apt 4",
    "neighborhood": "Redwood Estates",
    "city": "Redwood Estates",
    "state": "CA",
@@ -40969,7 +40969,7 @@
   {
    "id": "rc:20-Hillcrest-Blvd,-Apt-3,-Millbrae,-CA-94030",
    "mode": "rent",
-   "address": "20 Hillcrest Blvd",
+   "address": "20 Hillcrest Blvd Apt 3",
    "neighborhood": "Millbrae",
    "city": "Millbrae",
    "state": "CA",
@@ -40997,7 +40997,7 @@
   {
    "id": "rc:130-Magnolia-Ave,-Apt-6,-Millbrae,-CA-94030",
    "mode": "rent",
-   "address": "130 Magnolia Ave",
+   "address": "130 Magnolia Ave Apt 6",
    "neighborhood": "Millbrae",
    "city": "Millbrae",
    "state": "CA",
@@ -41025,7 +41025,7 @@
   {
    "id": "rc:609-Highland-Ave,-Apt-1,-San-Mateo,-CA-94401",
    "mode": "rent",
-   "address": "609 Highland Ave",
+   "address": "609 Highland Ave Apt 1",
    "neighborhood": "Burlingame",
    "city": "San Mateo",
    "state": "CA",
@@ -41081,7 +41081,7 @@
   {
    "id": "rc:2186-Carlmont-Dr,-Apt-1,-Belmont,-CA-94002",
    "mode": "rent",
-   "address": "2186 Carlmont Dr",
+   "address": "2186 Carlmont Dr Apt 1",
    "neighborhood": "Belmont",
    "city": "Belmont",
    "state": "CA",
@@ -41109,7 +41109,7 @@
   {
    "id": "rc:3001-Los-Prados-St,-Apt-208,-San-Mateo,-CA-94403",
    "mode": "rent",
-   "address": "3001 Los Prados St",
+   "address": "3001 Los Prados St Apt 208",
    "neighborhood": "San Mateo",
    "city": "San Mateo",
    "state": "CA",
@@ -41167,7 +41167,7 @@
   {
    "id": "rc:5-W-Bellevue-Ave,-Unit-1786,-San-Mateo,-CA-94402",
    "mode": "rent",
-   "address": "5 W Bellevue Ave",
+   "address": "5 W Bellevue Ave Unit 1786",
    "neighborhood": "San Mateo",
    "city": "San Mateo",
    "state": "CA",
@@ -41195,7 +41195,7 @@
   {
    "id": "rc:1405-Marshall-St,-Apt-102,-Redwood-City,-CA-94063",
    "mode": "rent",
-   "address": "1405 Marshall St",
+   "address": "1405 Marshall St Apt 102",
    "neighborhood": "Redwood City",
    "city": "Redwood City",
    "state": "CA",
@@ -41391,7 +41391,7 @@
   {
    "id": "rc:2454-S-El-Camino-Real,-Apt-3,-San-Mateo,-CA-94403",
    "mode": "rent",
-   "address": "2454 S El Camino Real",
+   "address": "2454 S El Camino Real Apt 3",
    "neighborhood": "San Mateo",
    "city": "San Mateo",
    "state": "CA",
@@ -41419,7 +41419,7 @@
   {
    "id": "rc:1364-Laurel-St,-Apt-7,-San-Carlos,-CA-94070",
    "mode": "rent",
-   "address": "1364 Laurel St",
+   "address": "1364 Laurel St Apt 7",
    "neighborhood": "San Carlos",
    "city": "San Carlos",
    "state": "CA",
@@ -41585,7 +41585,7 @@
   {
    "id": "rc:143-Buckeye-St,-Apt-2,-Redwood-City,-CA-94063",
    "mode": "rent",
-   "address": "143 Buckeye St",
+   "address": "143 Buckeye St Apt 2",
    "neighborhood": "Redwood City",
    "city": "Redwood City",
    "state": "CA",
@@ -41669,7 +41669,7 @@
   {
    "id": "rc:3786-Rolison-Rd,-Apt-1,-Redwood-City,-CA-94063",
    "mode": "rent",
-   "address": "3786 Rolison Rd",
+   "address": "3786 Rolison Rd Apt 1",
    "neighborhood": "Redwood City",
    "city": "Redwood City",
    "state": "CA",
@@ -41725,7 +41725,7 @@
   {
    "id": "rc:1290-Sharon-Park-Dr,-Apt-47,-Menlo-Park,-CA-94025",
    "mode": "rent",
-   "address": "1290 Sharon Park Dr",
+   "address": "1290 Sharon Park Dr Apt 47",
    "neighborhood": "Menlo Park",
    "city": "Menlo Park",
    "state": "CA",
@@ -41753,7 +41753,7 @@
   {
    "id": "rc:17-Devonshire-Blvd,-Apt-5,-San-Carlos,-CA-94070",
    "mode": "rent",
-   "address": "17 Devonshire Blvd",
+   "address": "17 Devonshire Blvd Apt 5",
    "neighborhood": "San Carlos",
    "city": "San Carlos",
    "state": "CA",
@@ -41781,7 +41781,7 @@
   {
    "id": "rc:1321-Marshall-St,-Apt-210,-Redwood-City,-CA-94063",
    "mode": "rent",
-   "address": "1321 Marshall St",
+   "address": "1321 Marshall St Apt 210",
    "neighborhood": "Redwood City",
    "city": "Redwood City",
    "state": "CA",
@@ -41809,7 +41809,7 @@
   {
    "id": "rc:656-Walnut-St,-Unit-302,-San-Carlos,-CA-94070",
    "mode": "rent",
-   "address": "656 Walnut St",
+   "address": "656 Walnut St Unit 302",
    "neighborhood": "San Carlos",
    "city": "San Carlos",
    "state": "CA",
@@ -41865,7 +41865,7 @@
   {
    "id": "rc:1540-Hudson-St,-Apt-203,-Redwood-City,-CA-94061",
    "mode": "rent",
-   "address": "1540 Hudson St",
+   "address": "1540 Hudson St Apt 203",
    "neighborhood": "Redwood City",
    "city": "Redwood City",
    "state": "CA",
@@ -41893,7 +41893,7 @@
   {
    "id": "rc:636-Prospect-St,-Apt-4,-San-Carlos,-CA-94070",
    "mode": "rent",
-   "address": "636 Prospect St",
+   "address": "636 Prospect St Apt 4",
    "neighborhood": "San Carlos",
    "city": "San Carlos",
    "state": "CA",
@@ -41920,7 +41920,7 @@
   {
    "id": "rc:8752-La-Honda-Rd,-Unit-A,-La-Honda,-CA-94020",
    "mode": "rent",
-   "address": "8752 La Honda Rd",
+   "address": "8752 La Honda Rd Unit A",
    "neighborhood": "La Honda",
    "city": "La Honda",
    "state": "CA",
@@ -42002,7 +42002,7 @@
   {
    "id": "rc:532-Hamilton-Ave,-Unit-1542,-Menlo-Park,-CA-94025",
    "mode": "rent",
-   "address": "532 Hamilton Ave",
+   "address": "532 Hamilton Ave Unit 1542",
    "neighborhood": "Menlo Park",
    "city": "Menlo Park",
    "state": "CA",
@@ -42030,7 +42030,7 @@
   {
    "id": "rc:300A-Warwick-St,-Unit-1,-Daly-City,-CA-94015",
    "mode": "rent",
-   "address": "300A Warwick St",
+   "address": "300A Warwick St Unit 1",
    "neighborhood": "Daly City",
    "city": "Daly City",
    "state": "CA",
@@ -42169,7 +42169,7 @@
   {
    "id": "rc:1540-Hudson-St,-Apt-302,-Redwood-City,-CA-94061",
    "mode": "rent",
-   "address": "1540 Hudson St",
+   "address": "1540 Hudson St Apt 302",
    "neighborhood": "Redwood City",
    "city": "Redwood City",
    "state": "CA",
@@ -42197,7 +42197,7 @@
   {
    "id": "rc:609-Highland-Ave,-Apt-4,-San-Mateo,-CA-94401",
    "mode": "rent",
-   "address": "609 Highland Ave",
+   "address": "609 Highland Ave Apt 4",
    "neighborhood": "Burlingame",
    "city": "San Mateo",
    "state": "CA",
@@ -42253,7 +42253,7 @@
   {
    "id": "rc:615-Gilbert-Ave,-Unit-1527,-Menlo-Park,-CA-94025",
    "mode": "rent",
-   "address": "615 Gilbert Ave",
+   "address": "615 Gilbert Ave Unit 1527",
    "neighborhood": "Palo Alto",
    "city": "Menlo Park",
    "state": "CA",
@@ -42310,7 +42310,7 @@
   {
    "id": "rc:643-Turnbuckle-Dr,-Unit-1571,-Redwood-City,-CA-94063",
    "mode": "rent",
-   "address": "643 Turnbuckle Dr",
+   "address": "643 Turnbuckle Dr Unit 1571",
    "neighborhood": "Redwood City",
    "city": "Redwood City",
    "state": "CA",
@@ -42366,7 +42366,7 @@
   {
    "id": "rc:540-Brewster-Ave,-Unit-1561,-Redwood-City,-CA-94063",
    "mode": "rent",
-   "address": "540 Brewster Ave",
+   "address": "540 Brewster Ave Unit 1561",
    "neighborhood": "Redwood City",
    "city": "Redwood City",
    "state": "CA",
@@ -42422,7 +42422,7 @@
   {
    "id": "rc:2315-Eastridge-Ave,-Unit-1532,-Menlo-Park,-CA-94025",
    "mode": "rent",
-   "address": "2315 Eastridge Ave",
+   "address": "2315 Eastridge Ave Unit 1532",
    "neighborhood": "Menlo Park",
    "city": "Menlo Park",
    "state": "CA",
@@ -42478,7 +42478,7 @@
   {
    "id": "rc:1321-Marshall-St,-Apt-108,-Redwood-City,-CA-94063",
    "mode": "rent",
-   "address": "1321 Marshall St",
+   "address": "1321 Marshall St Apt 108",
    "neighborhood": "Redwood City",
    "city": "Redwood City",
    "state": "CA",
@@ -42506,7 +42506,7 @@
   {
    "id": "rc:732-Laurel-Ave,-Unit-1553,-Menlo-Park,-CA-94025",
    "mode": "rent",
-   "address": "732 Laurel Ave",
+   "address": "732 Laurel Ave Unit 1553",
    "neighborhood": "Palo Alto",
    "city": "Menlo Park",
    "state": "CA",
@@ -42562,7 +42562,7 @@
   {
    "id": "rc:5-Heritage-Pl,-Unit-1528,-Menlo-Park,-CA-94025",
    "mode": "rent",
-   "address": "5 Heritage Pl",
+   "address": "5 Heritage Pl Unit 1528",
    "neighborhood": "Menlo Park",
    "city": "Menlo Park",
    "state": "CA",
@@ -42590,7 +42590,7 @@
   {
    "id": "rc:1551-Beach-Park-Blvd,-Unit-1515,-Foster-City,-CA-94404",
    "mode": "rent",
-   "address": "1551 Beach Park Blvd",
+   "address": "1551 Beach Park Blvd Unit 1515",
    "neighborhood": "Foster City",
    "city": "Foster City",
    "state": "CA",
@@ -42618,7 +42618,7 @@
   {
    "id": "rc:1421-San-Antonio-St,-Unit-1513,-Menlo-Park,-CA-94025",
    "mode": "rent",
-   "address": "1421 San Antonio St",
+   "address": "1421 San Antonio St Unit 1513",
    "neighborhood": "Menlo Park",
    "city": "Menlo Park",
    "state": "CA",
@@ -42674,7 +42674,7 @@
   {
    "id": "rc:312-Haight-St,-Unit-1543,-Menlo-Park,-CA-94025",
    "mode": "rent",
-   "address": "312 Haight St",
+   "address": "312 Haight St Unit 1543",
    "neighborhood": "Menlo Park",
    "city": "Menlo Park",
    "state": "CA",
@@ -42786,7 +42786,7 @@
   {
    "id": "rc:333-El-Camino-Real,-Unit-375,-San-Carlos,-CA-94070",
    "mode": "rent",
-   "address": "333 El Camino Real",
+   "address": "333 El Camino Real Unit 375",
    "neighborhood": "San Carlos",
    "city": "San Carlos",
    "state": "CA",
@@ -42814,7 +42814,7 @@
   {
    "id": "rc:1772-Eisenhower-St,-Unit-1686,-San-Mateo,-CA-94403",
    "mode": "rent",
-   "address": "1772 Eisenhower St",
+   "address": "1772 Eisenhower St Unit 1686",
    "neighborhood": "San Mateo",
    "city": "San Mateo",
    "state": "CA",
@@ -42842,7 +42842,7 @@
   {
    "id": "rc:1265-Oak-Grove-Ave,-Apt-8,-Burlingame,-CA-94010",
    "mode": "rent",
-   "address": "1265 Oak Grove Ave",
+   "address": "1265 Oak Grove Ave Apt 8",
    "neighborhood": "Burlingame",
    "city": "Burlingame",
    "state": "CA",
@@ -42898,7 +42898,7 @@
   {
    "id": "rc:2889-E-Kyne-St,-Unit-1236,-San-Mateo,-CA-94403",
    "mode": "rent",
-   "address": "2889 E Kyne St",
+   "address": "2889 E Kyne St Unit 1236",
    "neighborhood": "San Mateo",
    "city": "San Mateo",
    "state": "CA",
@@ -42926,7 +42926,7 @@
   {
    "id": "rc:65-W-5th-Ave,-Unit-499,-San-Mateo,-CA-94402",
    "mode": "rent",
-   "address": "65 W 5th Ave",
+   "address": "65 W 5th Ave Unit 499",
    "neighborhood": "San Mateo",
    "city": "San Mateo",
    "state": "CA",
@@ -43066,7 +43066,7 @@
   {
    "id": "rc:1324-Sevier-Ave,-Unit-1624,-Menlo-Park,-CA-94025",
    "mode": "rent",
-   "address": "1324 Sevier Ave",
+   "address": "1324 Sevier Ave Unit 1624",
    "neighborhood": "Menlo Park",
    "city": "Menlo Park",
    "state": "CA",
@@ -43094,7 +43094,7 @@
   {
    "id": "rc:360-Talbot-Ave,-Apt-11,-Pacifica,-CA-94044",
    "mode": "rent",
-   "address": "360 Talbot Ave",
+   "address": "360 Talbot Ave Apt 11",
    "neighborhood": "Pacifica",
    "city": "Pacifica",
    "state": "CA",
@@ -43122,7 +43122,7 @@
   {
    "id": "rc:3098-Kyne-St-W,-Unit-1268,-San-Mateo,-CA-94403",
    "mode": "rent",
-   "address": "3098 Kyne St W",
+   "address": "3098 Kyne St W Unit 1268",
    "neighborhood": "San Mateo",
    "city": "San Mateo",
    "state": "CA",
@@ -43150,7 +43150,7 @@
   {
    "id": "rc:666-Edgewater-Blvd,-Unit-652,-Foster-City,-CA-94404",
    "mode": "rent",
-   "address": "666 Edgewater Blvd",
+   "address": "666 Edgewater Blvd Unit 652",
    "neighborhood": "Foster City",
    "city": "Foster City",
    "state": "CA",
@@ -43178,7 +43178,7 @@
   {
    "id": "rc:899-Bounty-Dr,-Unit-874,-Foster-City,-CA-94404",
    "mode": "rent",
-   "address": "899 Bounty Dr",
+   "address": "899 Bounty Dr Unit 874",
    "neighborhood": "Foster City",
    "city": "Foster City",
    "state": "CA",
@@ -43206,7 +43206,7 @@
   {
    "id": "rc:3061-Neves-Rd,-Unit-1555,-San-Mateo,-CA-94403",
    "mode": "rent",
-   "address": "3061 Neves Rd",
+   "address": "3061 Neves Rd Unit 1555",
    "neighborhood": "San Mateo",
    "city": "San Mateo",
    "state": "CA",
@@ -43349,7 +43349,7 @@
   {
    "id": "rc:963-E-El-Camino-Real,-Unit-823,-Sunnyvale,-CA-94087",
    "mode": "rent",
-   "address": "963 E El Camino Real",
+   "address": "963 E El Camino Real Unit 823",
    "neighborhood": "Sunnyvale",
    "city": "Sunnyvale",
    "state": "CA",
@@ -43577,7 +43577,7 @@
   {
    "id": "rc:217-Ada-Ave,-Apt-54,-Mountain-View,-CA-94043",
    "mode": "rent",
-   "address": "217 Ada Ave",
+   "address": "217 Ada Ave Apt 54",
    "neighborhood": "Mountain View",
    "city": "Mountain View",
    "state": "CA",
@@ -43808,7 +43808,7 @@
   {
    "id": "rc:19608-Pruneridge-Ave,-Apt-6203,-Cupertino,-CA-95014",
    "mode": "rent",
-   "address": "19608 Pruneridge Ave",
+   "address": "19608 Pruneridge Ave Apt 6203",
    "neighborhood": "Cupertino",
    "city": "Cupertino",
    "state": "CA",
@@ -44295,7 +44295,7 @@
   {
    "id": "rc:535-Everett-Ave,-Apt-207,-Palo-Alto,-CA-94301",
    "mode": "rent",
-   "address": "535 Everett Ave",
+   "address": "535 Everett Ave Apt 207",
    "neighborhood": "Palo Alto",
    "city": "Palo Alto",
    "state": "CA",
@@ -44410,7 +44410,7 @@
   {
    "id": "rc:251-Brandon-St,-Apt-204,-San-Jose,-CA-95134",
    "mode": "rent",
-   "address": "251 Brandon St",
+   "address": "251 Brandon St Apt 204",
    "neighborhood": "San Jose",
    "city": "San Jose",
    "state": "CA",
@@ -44467,7 +44467,7 @@
   {
    "id": "rc:1734-W-El-Camino-Real,-Unit-1046989P,-Mountain-View,-CA-94040",
    "mode": "rent",
-   "address": "1734 W El Camino Real",
+   "address": "1734 W El Camino Real Unit 1046989P",
    "neighborhood": "Mountain View",
    "city": "Mountain View",
    "state": "CA",
@@ -44811,7 +44811,7 @@
   {
    "id": "rc:31770-Alvarado-Blvd,-Apt-179,-Union-City,-CA-94587",
    "mode": "rent",
-   "address": "31770 Alvarado Blvd",
+   "address": "31770 Alvarado Blvd Apt 179",
    "neighborhood": "Union City",
    "city": "Union City",
    "state": "CA",
@@ -45153,7 +45153,7 @@
   {
    "id": "rc:889-Mowry-Ave,-Unit-40,-Fremont,-CA-94536",
    "mode": "rent",
-   "address": "889 Mowry Ave",
+   "address": "889 Mowry Ave Unit 40",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -45181,7 +45181,7 @@
   {
    "id": "rc:889-Mowry-Ave,-Apt-204,-Fremont,-CA-94536",
    "mode": "rent",
-   "address": "889 Mowry Ave",
+   "address": "889 Mowry Ave Apt 204",
    "neighborhood": "Fremont",
    "city": "Fremont",
    "state": "CA",
@@ -46759,7 +46759,7 @@
   {
    "id": "rc:1315-A-St,-Apt-206,-Hayward,-CA-94541",
    "mode": "rent",
-   "address": "1315 A St",
+   "address": "1315 A St Apt 206",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -46846,7 +46846,7 @@
   {
    "id": "rc:624-Brooklyn-Ave,-Apt-302,-Oakland,-CA-94606",
    "mode": "rent",
-   "address": "624 Brooklyn Ave",
+   "address": "624 Brooklyn Ave Apt 302",
    "neighborhood": "Oakland",
    "city": "Oakland",
    "state": "CA",
@@ -46874,7 +46874,7 @@
   {
    "id": "rc:36318-Tunbridge-Dr,-Unit-2FA,-Newark,-CA-94560",
    "mode": "rent",
-   "address": "36318 Tunbridge Dr",
+   "address": "36318 Tunbridge Dr Unit 2FA",
    "neighborhood": "Newark",
    "city": "Newark",
    "state": "CA",
@@ -47506,7 +47506,7 @@
   {
    "id": "rc:21109-Gary-Dr,-Apt-207,-Hayward,-CA-94546",
    "mode": "rent",
-   "address": "21109 Gary Dr",
+   "address": "21109 Gary Dr Apt 207",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",
@@ -47592,7 +47592,7 @@
   {
    "id": "rc:519-Shepherd-Ave,-Apt-5,-Hayward,-CA-94544",
    "mode": "rent",
-   "address": "519 Shepherd Ave",
+   "address": "519 Shepherd Ave Apt 5",
    "neighborhood": "Hayward",
    "city": "Hayward",
    "state": "CA",

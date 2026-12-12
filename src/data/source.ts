@@ -6,7 +6,26 @@ import type { ListingSnapshot } from "./rentcast.js";
 
 /** What the cards, the compare view and the tool text print as the data's provenance. */
 export const DEMO_LABEL = "Demo data, not for sale";
-export const RENTCAST_LABEL = "Listing data via RentCast API";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Dec 12, 2026" from "2026-12-12". */
+export function longDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${MONTHS[m! - 1]} ${d}, ${y}`;
+}
+
+/** A snapshot is not live, so its label carries the day it was fetched. */
+export function rentcastLabel(asOf: string): string {
+  return `RentCast listings as of ${longDate(asOf)}`;
+}
+
+/**
+ * What the tool text tells the model about the data, so it can tell the user:
+ * synthetic homes, or real ones as of a date and not live.
+ */
+export function dataNote(d: { kind: ListingSource["kind"]; asOf: string }): string {
+  return d.kind === "demo" ? "DEMO DATA: synthetic listings, not real homes" : `real listings, a RentCast snapshot as of ${longDate(d.asOf)}, not live`;
+}
 /**
  * Shown when a RentCast snapshot is there but cannot be read as listings. The
  * app still answers, from demo data, and the label says which data it is: a
@@ -35,6 +54,32 @@ export function dataInfo(source: ListingSource): { kind: ListingSource["kind"]; 
   return { kind: source.kind, asOf: source.asOf, label: source.label };
 }
 
+/** Under this share of the metro's median price per square foot, a sale listing gets a price check. */
+export const PRICE_CHECK_SHARE = 0.25;
+
+/**
+ * Flags sale listings priced far under their metro's median per square foot.
+ * Real feeds carry part-ownership shares and lots typed as houses: on the first
+ * RentCast fetch, a "3 bed house" in Austin at $32,000. The listing stays in,
+ * with the reason on its card, and ranks below whole homes.
+ */
+export function withPriceChecks(listings: Listing[]): Listing[] {
+  const median = new Map<string, number>();
+  for (const metro of new Set(listings.map((l) => l.metro))) {
+    const ppsf = listings
+      .filter((l) => l.metro === metro && l.mode === "buy" && l.sqft)
+      .map((l) => l.price / l.sqft!)
+      .sort((a, b) => a - b);
+    if (ppsf.length) median.set(metro, ppsf[Math.floor(ppsf.length / 2)]!);
+  }
+  const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+  return listings.map((l) => {
+    const m = median.get(l.metro);
+    if (l.mode !== "buy" || !l.sqft || !m || l.price / l.sqft >= m * PRICE_CHECK_SHARE) return l;
+    return { ...l, priceCheck: `${usd(l.price / l.sqft)}/sq ft against about ${usd(m)} for homes for sale nearby: check it's a whole home, not a share or a lot` };
+  });
+}
+
 export class SnapshotSource implements ListingSource {
   readonly asOf: string;
   readonly label: string;
@@ -44,7 +89,7 @@ export class SnapshotSource implements ListingSource {
   constructor(
     readonly kind: ListingSource["kind"],
     data: { asOf: string; listings: Listing[] },
-    label = kind === "demo" ? DEMO_LABEL : RENTCAST_LABEL,
+    label = kind === "demo" ? DEMO_LABEL : rentcastLabel(data.asOf),
   ) {
     this.asOf = data.asOf;
     this.label = label;
@@ -52,7 +97,7 @@ export class SnapshotSource implements ListingSource {
     // owns it: no handler, card or filter downstream parses listing text, and a
     // source that carries no description (every source today) is passed through
     // untouched. See src/data/extract.ts.
-    this.listings = data.listings.map(withDescriptionFacts);
+    this.listings = withPriceChecks(data.listings.map(withDescriptionFacts));
     this.index = new Map(this.listings.map((l) => [l.id, l]));
   }
 

@@ -1,6 +1,6 @@
 import { askedFact, descriptionNote, DESCRIPTION_SOURCE, statedFact } from "../data/extract.js";
 import { findAnchor, haversineKm, NEIGHBORHOODS, type Anchor } from "../data/places.js";
-import { dataInfo, defaultSource, type ListingSource } from "../data/source.js";
+import { dataInfo, dataNote, defaultSource, type ListingSource } from "../data/source.js";
 import {
   DESCRIPTION_FACT_LABELS,
   notStatedWatch,
@@ -471,6 +471,7 @@ function score(l: Listing, input: SearchInput, p: Plan): number {
   for (const { anchor, max } of p.anchors) s -= commuteMinutes(l, anchor) / max;
   if (l.flood.status === "ok" && l.flood.value.high_risk) s -= 1;
   if (l.daysOnMarket <= 14) s += 0.5;
+  if (l.priceCheck) s -= 3;
   return s;
 }
 
@@ -608,6 +609,7 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
     else if (input.avoid_flood_zone) why.push(`Flood zone ${zone}, minimal risk (demo flood table, not a FEMA check)`);
   }
 
+  if (l.priceCheck) watch.unshift(l.priceCheck);
   if (input.sqft_min !== undefined && l.sqft === undefined) watch.push(SQFT_NOT_STATED);
   if (input.year_built_min !== undefined && l.yearBuilt === undefined) watch.push(YEAR_BUILT_NOT_STATED);
   if (l.mode === "buy" && (l.hoaMonthly ?? 0) >= 250) watch.push(`HOA ${usd(l.hoaMonthly!)}/mo`);
@@ -794,7 +796,7 @@ function nearbyArea(
 export function searchSummary(o: SearchOutput): string {
   const by = (s: Criterion["status"]) => o.criteria.filter((c) => c.status === s).map((c) => c.ask);
   const lines = [
-    `${o.total_matches} match${o.total_matches === 1 ? "" : "es"} in ${o.place_label}${o.data.kind === "demo" ? " (DEMO DATA: synthetic listings, not real homes)" : ""}. Showing ${o.homes.length}.`,
+    `${o.total_matches} match${o.total_matches === 1 ? "" : "es"} in ${o.place_label} (${dataNote(o.data)}). Showing ${o.homes.length}.`,
   ];
   const applied = by("applied");
   const approx = by("approximated");
