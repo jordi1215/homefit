@@ -157,6 +157,18 @@ export const ANCHORS: Anchor[] = [
   a("Oracle (Redwood Shores)", ["oracle", "redwood shores"], "sf_peninsula", 37.5299, -122.2655, "Oracle"),
 ];
 
+/**
+ * Alameda and Contra Costa County places. A fetch radius around the Peninsula
+ * crosses the bay and reaches them; a Peninsula search leaves them out, and
+ * naming one (Oakland, Fremont) searches it by itself.
+ */
+export const EAST_BAY: ReadonlySet<string> = new Set([
+  "Alameda", "Albany", "Ashland", "Berkeley", "Castro Valley", "Cherryland", "Dublin", "Emeryville", "Fairview", "Fremont",
+  "Hayward", "Livermore", "Newark", "Oakland", "Piedmont", "Pleasanton", "San Leandro", "San Lorenzo", "Sunol", "Union City",
+  "Antioch", "Concord", "Danville", "El Cerrito", "Lafayette", "Martinez", "Moraga", "Orinda", "Pinole", "Pittsburg",
+  "Pleasant Hill", "Richmond", "San Pablo", "San Ramon", "Walnut Creek",
+]);
+
 export function normalizePlace(s: string): string {
   return s
     .toLowerCase()

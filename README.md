@@ -2,7 +2,7 @@
 
 A ChatGPT app that finds homes to rent or buy and accounts for every criterion you give it. Each search returns a receipt that marks each ask applied, approximated, not checked or declined, and each card says why the home fits and what to watch out for.
 
-> **Demo data.** v1 runs on 123 synthetic listings in Austin, TX and the SF Peninsula, CA. They are not real homes and not for sale or rent. Every card and every tool response says so. No keyless US listings API exists, and this build uses no keys, so a licensed feed plugs in behind the `ListingSource` interface in [`src/data/source.ts`](src/data/source.ts). The RentCast snapshot loader is built and tested and has never been run with a key. Flood zones are demo values, not a FEMA check.
+> **Real listings, as a snapshot.** The server answers from 1,577 real listings in Austin, TX and the SF Bay Area, taken from RentCast on Dec 12, 2026. Every card, tool response and the `search_homes` description says they are as of that date and not live, so price and availability need checking with the listing. RentCast has no field for pets, laundry, yard, garage or flood zone, so those come back marked not checked on every home rather than guessed. The 123 synthetic listings the app was built on are still there behind `HOMEFIT_DATA=demo`, which the tests and screenshots use.
 
 ![Results at phone width](docs/screens/results-390.png)
 
@@ -18,16 +18,23 @@ Add it in ChatGPT on the web, following OpenAI's [Add custom MCP server](https:/
 
 Developer mode is not needed. Whether an account can add a custom server depends on its plan and workspace.
 
-Asks to try:
+Asks to try, with what the snapshot returns. The screenshots are from the demo data, because the widget tests pin it so the pictures stay the same from run to run.
 
-1. "Find a 2-bed rental in Austin under $2,600 that allows dogs and has in-unit laundry. A fenced yard would be nice. Safe neighborhood, lots of natural light." Shows the cards and the receipt. "Safe neighborhood" is declined on fair-housing grounds, and "natural light" comes back not checked.
+1. "Find a 2-bed rental in Austin under $2,600, built after 2000, within 20 minutes of UT Austin, that allows dogs. Safe neighborhood, lots of natural light." Four homes, from $1,200 a month in Crestview to $2,425 in East Austin. "Safe neighborhood" is declined on fair-housing grounds, "natural light" has no data, and "allows dogs" comes back not checked, because no listing in the feed says, so all four stay in with "Dogs allowed: not stated" on each card.
    ![Results](docs/screens/results-900.png)
-2. "Compare the top 3." Side by side, with a verdict and what each home gives up.
+2. "Compare the top 3." Side by side, with a verdict per question: the cheapest month, the most space, the shortest commute, and what each home gives up.
    ![Compare](docs/screens/compare-900.png)
-3. "Tell me more about 4508 Gattis School Rd." Monthly cost and every check with its source.
+3. "Tell me more about 1911 Hearthside Dr." Monthly cost and every check with its source, including which features the listing does not state, to ask about on a tour.
    ![Detail](docs/screens/detail-900.png)
-4. "A 3-bed house to buy in San Mateo under $1.6M, within 25 minutes of Stanford." No exact match, so it shows the closest homes, what each misses, which filters to drop, and a home in San Carlos next door that fits.
+4. "A 2-bed rental near Caltrain in Menlo Park under $4,000." No exact match, so it shows the closest homes and what each misses ($195 over, or one bedroom short), which filter to drop and how many each would add, and two homes in San Carlos that fit.
    ![Near misses](docs/screens/near-misses-400.png)
+5. "A 3-bed home to buy in Austin under $500K that has sat 60+ days, so I can negotiate." 49 homes, from $200,000, and a card for a home listed over a year says so, with "ask why".
+
+## Why a snapshot, and how it would refresh
+
+RentCast's free plan allows 50 calls a month, and a search that called it live would spend one per question and wait on it. So `npm run data:rentcast` makes four calls (rent and sale, in each metro), and the server answers from the saved file: a search runs in-process, at a p95 of about 1.5 ms over all 1,577 listings. That is also how HiringCafe works: it indexes job posts ahead of time and searches its own index, rather than querying each company's site per search.
+
+In production a scheduled job (a weekly cron in GitHub Actions or Vercel) would run the same four calls, commit the new snapshot and redeploy: about 17 calls a month, under the free limit. Listings carry the date they were last seen, a listing not seen for 14 days is hidden as stale, and every card carries the snapshot date, so a stale result says so. Loading the snapshot also drops the same unit listed once per building, and marks a price far below its neighbors (a $32,000 timeshare share, a one-room rental listed as a 6-bed) with "check it's the whole home" and ranks it lower.
 
 ## Why not Zillow's app in ChatGPT?
 
@@ -35,7 +42,7 @@ Zillow, Redfin, Realtor.com and Apartments.com all have ChatGPT apps, and each o
 
 ## How it handled real requests
 
-[`docs/QUERY-BANK.md`](docs/QUERY-BANK.md) runs 25 requests from the user research through the real `search_homes`, one row each. Only 2 of the 25 had every ask applied as written. 19 asked for something the listing data has no field for, such as an RV gate or "move-in ready", and each comes back marked not checked rather than silently dropped. 3 were declined on fair-housing grounds. 7 found no homes, and 6 of those offered a filter to relax or near misses. A test fails if the table and the code drift apart.
+[`docs/QUERY-BANK.md`](docs/QUERY-BANK.md) runs 25 requests from the user research through the real `search_homes` on the demo data, one row each. Only 2 of the 25 had every ask applied as written. 19 asked for something the listing data has no field for, such as an RV gate or "move-in ready", and each comes back marked not checked rather than silently dropped. 3 were declined on fair-housing grounds. 7 found no homes, and 6 of those offered a filter to relax or near misses. A test fails if the table and the code drift apart.
 
 The asks marked not checked are the backlog. Each is a field worth extracting from listing descriptions, the way HiringCafe extracts fields from job posts. Two came off it that way: `year_built_min` and `days_on_market_min` turned "built after 2000" and "sitting 60+ days" from not checked into applied.
 
@@ -50,13 +57,13 @@ Every tool call writes one JSON line to stdout, which Vercel captures: the tool,
 - Criteria declined rate, the fair-housing signal: how often someone asks for something the server refuses to filter on.
 - Approximated and not-stated rates, which say which field to add next.
 
-Latency is measured, not assumed: `npm run bench` times all four tools against the real server over 500 searches a run, and `search_homes` sits at a p50 of 0.68 ms and a p95 of 1.19 ms (median of 5 runs), which is the server's own compute and excludes the network and Vercel's cold start.
+Latency is measured, not assumed: `npm run bench` times all four tools against the real server over 500 searches a run, and `search_homes` sits at a p50 of 0.86 ms and a p95 of 1.46 ms on the real snapshot (one run; 0.68 and 1.19 ms on the demo data, median of 5 runs), which is the server's own compute and excludes the network and Vercel's cold start.
 
-Clicks to a listing cannot be measured yet, because demo cards carry no outbound link. Every field, the metric it feeds and what is left out on purpose are in [`docs/MEASUREMENT.md`](docs/MEASUREMENT.md).
+Clicks to a listing cannot be measured yet, because RentCast gives no listing URL, so cards carry no outbound link. Every field, the metric it feeds and what is left out on purpose are in [`docs/MEASUREMENT.md`](docs/MEASUREMENT.md).
 
 ## Real data at scale
 
-Demo data and a RentCast snapshot get the app working, and neither is the plan. The plan is to own the listing pipeline the way HiringCafe owns job postings: find every rental from county parcel records, map owners to managers and managers to their property-management software, take listings from that software with permission starting with Buildium's public feed, dedupe on the parcel ID, and drop a listing the day it leaves its source. For-sale homes come from the MLS through a brokerage over a RESO Web API adapter, and nothing is scraped. The phases and the numbers that would show it working are in [`docs/REAL-DATA-PLAN.md`](docs/REAL-DATA-PLAN.md).
+A RentCast snapshot gets the app working on real homes, and it is not the plan. The plan is to own the listing pipeline the way HiringCafe owns job postings: find every rental from county parcel records, map owners to managers and managers to their property-management software, take listings from that software with permission starting with Buildium's public feed, dedupe on the parcel ID, and drop a listing the day it leaves its source. For-sale homes come from the MLS through a brokerage over a RESO Web API adapter, and nothing is scraped. That pipeline also brings the descriptions, pet policies and photos RentCast lacks. The phases and the numbers that would show it working are in [`docs/REAL-DATA-PLAN.md`](docs/REAL-DATA-PLAN.md).
 
 ## Business model
 
@@ -67,15 +74,16 @@ Searching stays free, and ranking is never for sale. OpenAI's app rules bar ads 
 - **Saved searches and alerts.** They need storage, email and a write tool with approval.
 - **Photos and schools.** No free licensed source.
 - **Crime, "safe neighborhood", noise, Walk Score.** Fair-housing risk or branding rules. "Safe neighborhood" is declined with an explanation, not ignored.
-- **Embeddings and reranking.** No visible gain at 123 listings. Worth revisiting at real-data scale.
+- **Embeddings and reranking.** No visible gain at 1,577 listings, where filters leave a few dozen homes to rank. Worth revisiting with description text.
 - **ChatGPT directory submission.** Review takes weeks, and the server URL works today.
 
 The reasons are in [`docs/DESIGN.md`](docs/DESIGN.md#10-cut-and-why).
 
 ## Not done yet
 
-- The only live ChatGPT run was Dec 10, on the free plan. Search, chip tap, Show cheaper, compare, tour checklist and near misses all worked. Several passes have landed since, including the inline map.
-- Nobody has seen the widget in a browser since the map landed. Its tests need Chromium, which the sandbox these passes were built in cannot download, and CI uploads `docs/screens/` as an artifact instead of committing it, so the screenshots above still show the cards with no map over them.
+- The only live ChatGPT run was Dec 10, on the free plan and the demo data. Search, chip tap, Show cheaper, compare, tour checklist and near misses all worked. The real snapshot and the inline map have landed since.
+- The snapshot is taken by hand. The scheduled refresh above is designed, not built.
+- RentCast's own fields set the limits: no pets, laundry, yard, garage, description or flood zone, and about 1 in 5 listings has no year built. The Bay Area snapshot covers the Peninsula and the East Bay, and a "Peninsula" search leaves East Bay cities out.
 - `preferredDisplayMode: "inline"` is set on the resource, but where ChatGPT reads it is unverified.
 - Commute times are estimates, not routing. They land within about 5 minutes of real drive times on the six city pairs in `test/unit/commute.test.ts`.
 - The pin map shows relative positions, not streets. It is inline SVG from each home's coordinates, with no tiles, because the widget loads nothing over the network.
@@ -98,11 +106,11 @@ The four tools are `search_homes`, `get_home`, `compare_homes` and `estimate_mon
 
 | Level | Where | What |
 |---|---|---|
-| Unit | `test/unit` | Filters, ranking, the receipt, relaxation, near misses, places, commute, the fair-housing lexicon, monthly cost, the query bank, the log line, the generators. |
+| Unit | `test/unit` | Filters, ranking, the receipt, relaxation, near misses, places, commute, the fair-housing lexicon, monthly cost, the query bank, the log line, the generators, the RentCast mapping and snapshot checks. |
 | Integration | `test/integration` | The real server over the SDK's MCP client: every tool, the widget resource, `/health` locally and on Vercel. |
 | Widget | `test/widget` | Headless Chromium in the harness host: first render, both pin maps, the detail and compare round trips, the `window.openai` fallback, and a five-turn conversation. Writes `docs/screens/`. |
 
-`npx vitest run test/unit test/integration` is 228 of 228 and needs no browser. `npm test` adds the widget layer, which needs Chromium. Each level's cases are listed in [`docs/DESIGN.md`](docs/DESIGN.md#7-test-plan).
+`npx vitest run test/unit test/integration` is 312 of 312 and needs no browser. `npm test` adds the widget layer, which needs Chromium. Tests run on the demo data (`HOMEFIT_DATA=demo`), so a new snapshot changes no test. Each level's cases are listed in [`docs/DESIGN.md`](docs/DESIGN.md#7-test-plan).
 
 Layout:
 
@@ -112,13 +120,13 @@ Layout:
 - `src/widget`: the widget on the ext-apps `App` client. `npm run widget:build` bundles it into the string the server serves, and `npm run widget:render -- '<search_homes args>'` renders the results view with no browser and checks the pin map's geometry.
 - `harness/`, `api/` and `vercel.json`: the local MCP Apps host, and the Vercel functions behind `/mcp` and `/health`.
 
-For real listings, put a free RentCast key in your shell and never in the repo or in Vercel: `RENTCAST_API_KEY=… npm run data:rentcast`. Add `--dry-run` first to see the four calls it would make. It stops for good after 10 attempts and writes `data/rentcast-snapshot.json`, which the server then serves instead of the demo data. Revoke the key afterwards.
+To refresh the listings, put a free RentCast key in your shell and never in the repo or in Vercel: `RENTCAST_API_KEY=… npm run data:rentcast`. Add `--dry-run` first to see the four calls it would make. It stops for good after 10 attempts, saves the raw responses to `data/raw/` (not committed) and writes `data/rentcast-snapshot.json`, which the server serves instead of the demo data. Revoke the key afterwards. `npm run data:rentcast -- --from-raw` rebuilds the snapshot from those saved responses with no key and no call, after a change to the mapping. `HOMEFIT_DATA=demo npm run dev` serves the demo data.
 
 `GET /health` says which snapshot is loaded without calling anything:
 
 ```bash
 curl https://homefit-theta.vercel.app/health
-# {"ok":true,"data":{"kind":"demo","asOf":"2026-12-09","label":"Demo data, not for sale","listings":123},"version":"1.0.0"}
+# {"ok":true,"data":{"kind":"rentcast","asOf":"2026-12-12","label":"RentCast listings as of Dec 12, 2026","listings":1577},"version":"1.0.0"}
 ```
 
 The server runs on Vercel Hobby, the free tier. Other deployment URLs sit behind Vercel Authentication, so use the one above.

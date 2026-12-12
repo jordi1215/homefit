@@ -1,6 +1,6 @@
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { defaultSource, type ListingSource } from "../data/source.js";
+import { dataNote, defaultSource, longDate, type ListingSource } from "../data/source.js";
 import { compareHomes, getHome } from "../core/home.js";
 import { estimateMonthly, type MonthlyInput } from "../core/monthly.js";
 import {
@@ -54,7 +54,7 @@ const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits
 /** The text a non-widget host (or the model) reads: a verdict line per home, then the rows. */
 export function compareSummary(o: CompareOutput): string {
   const lines = [
-    `Comparing ${o.homes.length} homes${o.data.kind === "demo" ? " (DEMO DATA: synthetic listings, not real homes)" : ""}${o.with_criteria ? ", checked against the search criteria" : ""}.`,
+    `Comparing ${o.homes.length} homes (${dataNote(o.data)})${o.with_criteria ? ", checked against the search criteria" : ""}.`,
   ];
   o.homes.forEach((h, i) => {
     const parts = [
@@ -112,7 +112,9 @@ export function createServer(source: ListingSource = defaultSource, log: LogSink
         "On a refinement, call it again with the full criteria from `echo` in the last result, changed as asked.",
         "Put anything that fits no field into other_requests in the user's words; never drop it. Do not invent listings or addresses: only report homes this tool returns.",
         "Ask at most one question first, and only if rent vs buy or the place is missing.",
-        "Covers Austin TX and the SF Peninsula with DEMO DATA (synthetic listings). Say so when you present results.",
+        source.kind === "demo"
+          ? "Covers Austin TX and the SF Peninsula with DEMO DATA (synthetic listings). Say so when you present results."
+          : `Covers Austin TX and the SF Peninsula with real listings from a snapshot taken ${longDate(source.asOf)}. Say they are as of that date, not live, so price and availability need checking with the listing.`,
         "After it returns, reply in about two sentences: what was applied, what could not be checked, and the suggested relaxation if any. The widget shows the cards, so do not list them.",
       ].join(" "),
       inputSchema: searchToolInputSchema,
@@ -121,7 +123,7 @@ export function createServer(source: ListingSource = defaultSource, log: LogSink
       _meta: widgetMeta("Searching homes…", "Homes found"),
     },
     logged(log, "search_homes", (args: SearchInput) => {
-      const fields = searchArgFields(args);
+      const fields = searchArgFields(args, source.all());
       const r = searchHomes(args, source);
       if (!r.ok) return { ok: false, kind: "place_not_covered", fields, result: errorResult(r.message) };
       return {
@@ -149,7 +151,7 @@ export function createServer(source: ListingSource = defaultSource, log: LogSink
       if (!r.ok) return { ok: false, kind: "not_found", fields: idFields([id], 0), result: errorResult(r.message) };
       const { home, monthly, checks } = r.output;
       const text = [
-        `${home.address}, ${home.neighborhood}, ${home.city} ${home.state} ${home.zip} (DEMO DATA, not a real listing).`,
+        `${home.address}, ${home.neighborhood}, ${home.city} ${home.state} ${home.zip} (${r.output.data.kind === "demo" ? "DEMO DATA, not a real listing" : `${r.output.data.label}: check price and availability with the listing`}).`,
         `${home.mode === "rent" ? "Rent" : "Price"} $${home.price.toLocaleString("en-US")}. ${home.beds} bd / ${home.baths} ba${home.sqft ? `, ${home.sqft} sq ft` : ""}.`,
         `Monthly: ${usd(monthly.total)} (${Object.entries(monthly.parts)
           .filter(([, v]) => v > 0)

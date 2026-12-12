@@ -1,4 +1,4 @@
-import { ANCHORS, METROS, NEIGHBORHOODS, findAnchor, haversineKm, normalizePlace } from "../data/places.js";
+import { ANCHORS, EAST_BAY, METROS, NEIGHBORHOODS, findAnchor, haversineKm, normalizePlace } from "../data/places.js";
 import type { Listing, MetroId } from "../types.js";
 
 export const NEAR_RADIUS_KM = 4;
@@ -42,7 +42,29 @@ function nearMatch(anchor: (typeof ANCHORS)[number]): PlaceMatch {
   };
 }
 
-export function resolvePlace(raw: string): PlaceMatch {
+/**
+ * A city some listing is in, though the gazetteer has no neighborhood there:
+ * real data reaches further than the hand-made gazetteer (Sunnyvale, Oakland).
+ * Longest name first, and a state written after a comma has to match.
+ */
+function dataCity(q: string, listings: readonly Listing[]): PlaceMatch | undefined {
+  const state = q.match(/,\s*([a-z]{2})$/)?.[1];
+  const cities = [...new Set(listings.map((l) => l.city))].sort((x, y) => y.length - x.length);
+  const city = cities.find((c) => mentions(q, normalizePlace(c)));
+  if (!city) return undefined;
+  const here = listings.filter((l) => l.city === city);
+  const first = here[0]!;
+  if (state && state !== first.state.toLowerCase()) return undefined;
+  return { ok: true, label: `${city}, ${first.state}`, test: (l) => l.city === city, status: "applied", metro: first.metro, center: centerOf(here) };
+}
+
+/** Peninsula, not the whole metro: the metro's listings minus East Bay cities, which a fetch radius around the Peninsula also reaches. */
+function onPeninsula(l: Listing): boolean {
+  return l.metro === "sf_peninsula" && !EAST_BAY.has(l.city);
+}
+
+/** `listings`, when given, lets a city with listings but no gazetteer entry resolve. */
+export function resolvePlace(raw: string, listings: readonly Listing[] = []): PlaceMatch {
   const q = normalizePlace(raw);
 
   const zip = q.match(/\b\d{5}\b/)?.[0];
@@ -88,6 +110,9 @@ export function resolvePlace(raw: string): PlaceMatch {
     return { ok: true, label: city, test: (l) => l.city === city, status: "applied", metro, center: centerOf(NEIGHBORHOODS.filter((h) => h.city === city)) };
   }
 
+  const fromData = dataCity(q, listings);
+  if (fromData) return fromData;
+
   for (const m of Object.values(METROS)) {
     const alias = m.aliases.find((a) => mentions(q, a));
     if (alias) {
@@ -95,17 +120,17 @@ export function resolvePlace(raw: string): PlaceMatch {
       return {
         ok: true,
         label: m.label,
-        test: (l) => l.metro === m.id,
+        test: approx || m.id !== "sf_peninsula" ? (l) => l.metro === m.id : onPeninsula,
         status: approx ? "approximated" : "applied",
         metro: m.id,
-        note: approx ? "The demo data covers the SF Peninsula only, not the whole Bay Area." : undefined,
+        note: approx ? "Covers listings around the SF Peninsula only, not the whole Bay Area." : undefined,
       };
     }
   }
 
   return {
     ok: false,
-    message: `"${raw}" is outside the demo data. Covered areas: ${COVERED.join(" and ")}. Try a city, neighborhood or ZIP there, or "near" a place such as ${ANCHORS.slice(0, 3)
+    message: `"${raw}" is outside the areas this app covers. Covered areas: ${COVERED.join(" and ")}. Try a city, neighborhood or ZIP there, or "near" a place such as ${ANCHORS.slice(0, 3)
       .map((a) => a.name)
       .join(", ")}.`,
   };

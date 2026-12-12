@@ -11,6 +11,8 @@ export interface RentCastListing {
   id: string;
   formattedAddress?: string;
   addressLine1?: string;
+  /** The unit: "Apt 208". Without it, two units at one building read as the same home. */
+  addressLine2?: string;
   city?: string;
   state?: string;
   zipCode?: string;
@@ -71,7 +73,7 @@ export function toListing(r: RentCastListing, opts: { mode: Mode; metro: MetroId
   const listing: Listing = {
     id: `rc:${r.id}`,
     mode: opts.mode,
-    address: r.addressLine1 ?? r.formattedAddress ?? r.id,
+    address: r.addressLine1 ? [r.addressLine1, r.addressLine2].filter(Boolean).join(" ") : (r.formattedAddress ?? r.id),
     neighborhood: neighborhoodFor(lat, lng, opts.metro, r.city),
     city: r.city,
     state: r.state,

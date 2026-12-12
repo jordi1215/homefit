@@ -206,7 +206,7 @@ describe("tools/call", () => {
     expect(r.isError).toBe(true);
     const text = (r.content as { text: string }[])[0]!.text;
     // What went wrong, where it does work, and what to try instead.
-    expect(text).toMatch(/outside the demo data/);
+    expect(text).toMatch(/outside the areas this app covers/);
     expect(text).toMatch(/Austin, TX and SF Peninsula, CA/);
     expect(text).toMatch(/Try a city, neighborhood or ZIP/);
     expect(r.structuredContent).toBeUndefined();

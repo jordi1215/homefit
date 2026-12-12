@@ -3,7 +3,10 @@ import { searchHomes } from "../../src/core/search.js";
 import type { SearchInput } from "../../src/core/schemas.js";
 import { listing, sourceOf } from "../helpers/fixtures.js";
 
-const src = sourceOf([listing("a", { has: ["garage", "dog_ok"] })]);
+const src = sourceOf([
+  listing("a", { has: ["garage", "dog_ok"], lacks: ["in_unit_laundry", "pool", "cat_ok"] }),
+  listing("b", { mode: "buy", price: 600_000, has: ["no_hoa"] }),
+]);
 
 function criteria(input: SearchInput) {
   const r = searchHomes(input, src);
@@ -80,6 +83,20 @@ describe("receipt", () => {
     expect(c.find((x) => x.field === "max_monthly_cost")!.status).toBe("approximated");
     expect(c.find((x) => x.field === "pets:dog")!.status).toBe("unverified");
     expect(c.find((x) => x.field === "must_have:no_hoa")!.status).toBe("applied");
+  });
+
+  it("marks a feature none of the listings state as not checked, and keeps every home", () => {
+    // RentCast states no pets, laundry or pool, so on its data these asks can't filter or rank.
+    const silent = sourceOf([listing("a"), listing("b", { price: 1800 })]);
+    const r = searchHomes({ mode: "rent", place: "Zilker", must_have: ["in_unit_laundry"], nice_to_have: ["pool"], pets: ["dog"], must_have_strict: true }, silent);
+    if (!r.ok) throw new Error(r.message);
+    const by = (f: string) => r.output.criteria.find((x) => x.field === f)!;
+    expect(by("must_have:in_unit_laundry").status).toBe("unverified");
+    expect(by("must_have:in_unit_laundry").note).toBe("None of these listings say, so this was not checked. Each home shows it as not stated, to ask about.");
+    expect(by("pets:dog").status).toBe("unverified");
+    expect(by("nice_to_have:pool").status).toBe("unverified");
+    expect(by("must_have_strict").status).toBe("unverified");
+    expect(r.output.total_matches).toBe(2);
   });
 
   it("does not check HOA on rentals", () => {

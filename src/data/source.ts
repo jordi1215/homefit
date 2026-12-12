@@ -6,7 +6,26 @@ import type { ListingSnapshot } from "./rentcast.js";
 
 /** What the cards, the compare view and the tool text print as the data's provenance. */
 export const DEMO_LABEL = "Demo data, not for sale";
-export const RENTCAST_LABEL = "Listing data via RentCast API";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Dec 12, 2026" from "2026-12-12". */
+export function longDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${MONTHS[m! - 1]} ${d}, ${y}`;
+}
+
+/** A snapshot is not live, so its label carries the day it was fetched. */
+export function rentcastLabel(asOf: string): string {
+  return `RentCast listings as of ${longDate(asOf)}`;
+}
+
+/**
+ * What the tool text tells the model about the data, so it can tell the user:
+ * synthetic homes, or real ones as of a date and not live.
+ */
+export function dataNote(d: { kind: ListingSource["kind"]; asOf: string }): string {
+  return d.kind === "demo" ? "DEMO DATA: synthetic listings, not real homes" : `real listings, a RentCast snapshot as of ${longDate(d.asOf)}, not live`;
+}
 /**
  * Shown when a RentCast snapshot is there but cannot be read as listings. The
  * app still answers, from demo data, and the label says which data it is: a
@@ -35,6 +54,67 @@ export function dataInfo(source: ListingSource): { kind: ListingSource["kind"]; 
   return { kind: source.kind, asOf: source.asOf, label: source.label };
 }
 
+/**
+ * Drops a listing with no unit that repeats one with a unit at the same
+ * address, mode, price, beds and baths: the building listed once and the
+ * apartment once. On the first RentCast fetch, "1914 Hearthside Dr" and
+ * "1914 Hearthside Dr Apt 101", both $1,095 for 2 beds. Two units with the
+ * same price are two homes and both stay.
+ */
+export function withoutBuildingDuplicates(listings: Listing[]): Listing[] {
+  const key = (l: Listing, address: string) => [l.mode, address, l.zip, l.price, l.beds, l.baths].join("|");
+  const units = new Set(
+    listings.flatMap((l) => {
+      const base = l.address.match(/^(.*) (?:Apt|Unit|Ste|Ph|#) ?\S+$/)?.[1];
+      return base ? [key(l, base)] : [];
+    }),
+  );
+  return listings.filter((l) => !units.has(key(l, l.address)));
+}
+
+/** Under this share of the metro's median, a listing gets a price check. */
+export const PRICE_CHECK_SHARE = 0.25;
+
+/**
+ * A sale is measured per square foot and a rental per bedroom: what a part
+ * share or a single room undercuts. Undefined where the listing can't be measured.
+ */
+function unitPrice(l: Listing): number | undefined {
+  if (l.mode === "buy") return l.sqft ? l.price / l.sqft : undefined;
+  return l.beds >= 1 ? l.price / l.beds : undefined;
+}
+
+/**
+ * Flags listings priced far under their metro's median for their kind. Real
+ * feeds carry part-ownership shares typed as houses and single rooms typed as
+ * homes: on the first RentCast fetch, a "3 bed house" in Austin at $32,000 and
+ * a "6 bed" in San Francisco at $1,495 a month. The listing stays in, with the
+ * reason on its card, and ranks below whole homes.
+ */
+export function withPriceChecks(listings: Listing[]): Listing[] {
+  const median = new Map<string, number>();
+  const group = (l: Listing) => `${l.metro}|${l.mode}`;
+  for (const g of new Set(listings.map(group))) {
+    const each = listings
+      .filter((l) => group(l) === g)
+      .map(unitPrice)
+      .filter((n): n is number => n !== undefined)
+      .sort((a, b) => a - b);
+    if (each.length) median.set(g, each[Math.floor(each.length / 2)]!);
+  }
+  const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+  return listings.map((l) => {
+    const m = median.get(group(l));
+    const u = unitPrice(l);
+    if (!m || u === undefined || u >= m * PRICE_CHECK_SHARE) return l;
+    const priceCheck =
+      l.mode === "buy"
+        ? `${usd(u)}/sq ft against about ${usd(m)} for homes for sale nearby: check it's a whole home, not a share or a lot`
+        : `${usd(u)} a bedroom against about ${usd(m)} for rentals nearby: check it's the whole home, not one room`;
+    return { ...l, priceCheck };
+  });
+}
+
 export class SnapshotSource implements ListingSource {
   readonly asOf: string;
   readonly label: string;
@@ -44,7 +124,7 @@ export class SnapshotSource implements ListingSource {
   constructor(
     readonly kind: ListingSource["kind"],
     data: { asOf: string; listings: Listing[] },
-    label = kind === "demo" ? DEMO_LABEL : RENTCAST_LABEL,
+    label = kind === "demo" ? DEMO_LABEL : rentcastLabel(data.asOf),
   ) {
     this.asOf = data.asOf;
     this.label = label;
@@ -52,7 +132,7 @@ export class SnapshotSource implements ListingSource {
     // owns it: no handler, card or filter downstream parses listing text, and a
     // source that carries no description (every source today) is passed through
     // untouched. See src/data/extract.ts.
-    this.listings = data.listings.map(withDescriptionFacts);
+    this.listings = withPriceChecks(withoutBuildingDuplicates(data.listings).map(withDescriptionFacts));
     this.index = new Map(this.listings.map((l) => [l.id, l]));
   }
 
@@ -94,4 +174,5 @@ export function loadSource(snapshot: URL = RENTCAST_SNAPSHOT): ListingSource {
   return new DemoListingSource();
 }
 
-export const defaultSource: ListingSource = loadSource();
+/** HOMEFIT_DATA=demo pins the demo listings, so tests and their screenshots stay the same once a snapshot is committed. */
+export const defaultSource: ListingSource = process.env.HOMEFIT_DATA === "demo" ? new DemoListingSource() : loadSource();

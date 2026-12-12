@@ -1,12 +1,13 @@
 import { askedFact, descriptionNote, DESCRIPTION_SOURCE, statedFact } from "../data/extract.js";
 import { findAnchor, haversineKm, NEIGHBORHOODS, type Anchor } from "../data/places.js";
-import { dataInfo, defaultSource, type ListingSource } from "../data/source.js";
+import { dataInfo, dataNote, defaultSource, type ListingSource } from "../data/source.js";
 import {
   DESCRIPTION_FACT_LABELS,
   notStatedWatch,
   SQFT_NOT_STATED,
   TAG_LABELS,
   TAG_SHORT,
+  TAGS,
   YEAR_BUILT_NOT_STATED,
   type DescriptionOnlyFact,
   type Listing,
@@ -151,9 +152,16 @@ function petTag(p: "dog" | "cat"): Tag {
  * The plan for one search: the filters to run, the receipt, and what each home
  * is checked against. `describes` says whether the listings being searched carry
  * description text, which is what decides whether a free-text ask can be read
- * out of one or comes back as not checked.
+ * out of one or comes back as not checked. `stated` holds the features at least
+ * one of those listings states either way: a feature none of them states can't
+ * be filtered or ranked on, so its receipt line says not checked, not applied.
  */
-function plan(input: SearchInput, place: { label: string; status: "applied" | "approximated"; note?: string }, describes = false): Plan {
+function plan(
+  input: SearchInput,
+  place: { label: string; status: "applied" | "approximated"; note?: string },
+  describes = false,
+  stated: ReadonlySet<Tag> = new Set(TAGS),
+): Plan {
   const filters: Filter[] = [];
   const criteria: Criterion[] = [];
   const required: Plan["required"] = [];
@@ -298,6 +306,11 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
       return;
     }
     required.push({ tag, field });
+    if (!stated.has(tag)) {
+      // No listing here says either way, so there is nothing to filter on: every home stays in, marked not stated.
+      criteria.push({ field, ask, kind: "hard", status: "unverified", note: `None of these listings say, so this was not checked. Each home shows it as not stated, to ask about.` });
+      return;
+    }
     const loose = (l: Listing) => tagState(l, tag) !== "no";
     filters.push({
       field,
@@ -333,7 +346,7 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
   }
 
   if (strict) {
-    if (required.length) {
+    if (required.some((r) => stated.has(r.tag))) {
       // Never fails on its own: dropping it puts the tag filters back on their loose test. It goes
       // before them so that on a tie relaxation offers it, which keeps the must-haves.
       filters.splice(tagsAt, 0, { field: STRICT, label: "Confirmed only", test: () => true, miss: () => ({ label: "", off: 0 }), drop: (i) => without(i, STRICT) });
@@ -343,13 +356,17 @@ function plan(input: SearchInput, place: { label: string; status: "applied" | "a
         ask: "Confirmed only",
         kind: "hard",
         status: "unverified",
-        note: "No must-have or rental pet rule to confirm, so this changed nothing.",
+        note: required.length ? "None of these listings state the features asked for, so there was nothing to confirm." : "No must-have or rental pet rule to confirm, so this changed nothing.",
       });
     }
   }
 
   for (const tag of input.nice_to_have ?? []) {
-    criteria.push({ field: `nice_to_have:${tag}`, ask: TAG_LABELS[tag], kind: "soft", status: "applied", note: "Ranks homes that have it higher." });
+    criteria.push(
+      stated.has(tag)
+        ? { field: `nice_to_have:${tag}`, ask: TAG_LABELS[tag], kind: "soft", status: "applied", note: "Ranks homes that have it higher." }
+        : { field: `nice_to_have:${tag}`, ask: TAG_LABELS[tag], kind: "soft", status: "unverified", note: `None of these listings say, so it changed no ranking. Each home shows it as not stated, to ask about.` },
+    );
   }
 
   for (const c of input.commute ?? []) {
@@ -454,6 +471,7 @@ function score(l: Listing, input: SearchInput, p: Plan): number {
   for (const { anchor, max } of p.anchors) s -= commuteMinutes(l, anchor) / max;
   if (l.flood.status === "ok" && l.flood.value.high_risk) s -= 1;
   if (l.daysOnMarket <= 14) s += 0.5;
+  if (l.priceCheck) s -= 3;
   return s;
 }
 
@@ -591,6 +609,7 @@ function card(l: Listing, input: SearchInput, p: Plan): HomeCard {
     else if (input.avoid_flood_zone) why.push(`Flood zone ${zone}, minimal risk (demo flood table, not a FEMA check)`);
   }
 
+  if (l.priceCheck) watch.unshift(l.priceCheck);
   if (input.sqft_min !== undefined && l.sqft === undefined) watch.push(SQFT_NOT_STATED);
   if (input.year_built_min !== undefined && l.yearBuilt === undefined) watch.push(YEAR_BUILT_NOT_STATED);
   if (l.mode === "buy" && (l.hoaMonthly ?? 0) >= 250) watch.push(`HOA ${usd(l.hoaMonthly!)}/mo`);
@@ -632,14 +651,15 @@ export const MAX_NEAR_MISSES = 3;
 const MAX_MISSES = 2;
 
 export function searchHomes(input: SearchInput, source: ListingSource = defaultSource): SearchResult {
-  const place = resolvePlace(input.place);
+  const place = resolvePlace(input.place, source.all());
   if (!place.ok) return { ok: false, message: place.message };
 
   const echo = knownSearchInput(input);
   const pool = source.all().filter((l) => l.mode === input.mode && place.test(l));
   // A free-text ask is only read out of a description where the listings have
   // one. On data that carries no text, every such ask stays not checked.
-  const p = plan(input, place, pool.some((l) => l.description !== undefined));
+  const stated = new Set(TAGS.filter((t) => pool.some((l) => tagState(l, t) !== "unknown")));
+  const p = plan(input, place, pool.some((l) => l.description !== undefined), stated);
   const fresh = pool.filter((l) => !isStale(l, source.asOf));
   const passesAll = (l: Listing, skip: Filter[] = []) => passes(p.filters, l, skip);
 
@@ -776,7 +796,7 @@ function nearbyArea(
 export function searchSummary(o: SearchOutput): string {
   const by = (s: Criterion["status"]) => o.criteria.filter((c) => c.status === s).map((c) => c.ask);
   const lines = [
-    `${o.total_matches} match${o.total_matches === 1 ? "" : "es"} in ${o.place_label}${o.data.kind === "demo" ? " (DEMO DATA: synthetic listings, not real homes)" : ""}. Showing ${o.homes.length}.`,
+    `${o.total_matches} match${o.total_matches === 1 ? "" : "es"} in ${o.place_label} (${dataNote(o.data)}). Showing ${o.homes.length}.`,
   ];
   const applied = by("applied");
   const approx = by("approximated");

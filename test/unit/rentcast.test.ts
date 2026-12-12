@@ -2,11 +2,14 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { HARD_CAP, plan, reserveCall, run } from "../../scripts/fetch-rentcast.js";
+import { HARD_CAP, plan, rebuild, reserveCall, run } from "../../scripts/fetch-rentcast.js";
 import { searchHomes } from "../../src/core/search.js";
 import { getHome } from "../../src/core/home.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { createServer } from "../../src/server/mcp.js";
 import { toListing, type RentCastListing } from "../../src/data/rentcast.js";
-import { DEMO_FALLBACK_LABEL, DEMO_LABEL, SnapshotSource, loadSource } from "../../src/data/source.js";
+import { DEMO_FALLBACK_LABEL, DEMO_LABEL, SnapshotSource, loadSource, withoutBuildingDuplicates, withPriceChecks } from "../../src/data/source.js";
 
 const AS_OF = "2026-12-11";
 const raw = (over: Partial<RentCastListing> = {}): RentCastListing => ({
@@ -31,12 +34,41 @@ const raw = (over: Partial<RentCastListing> = {}): RentCastListing => ({
 });
 const tmp = () => mkdtempSync(join(tmpdir(), "homefit-rc-"));
 
+describe("withoutBuildingDuplicates", () => {
+  it("drops the building's listing when its unit is listed at the same price, and keeps two units", () => {
+    const rent = (id: string, line2?: string, price = 1095) => toListing(raw({ id, addressLine1: "1914 Hearthside Dr", addressLine2: line2, price }), { mode: "rent", metro: "austin", asOf: AS_OF })!;
+    const kept = withoutBuildingDuplicates([rent("bldg"), rent("101", "Apt 101"), rent("102", "Apt 102"), rent("other", undefined, 1200)]);
+    expect(kept.map((l) => l.id)).toEqual(["rc:101", "rc:102", "rc:other"]);
+  });
+});
+
+describe("withPriceChecks", () => {
+  it("flags a sale far under its metro's median price per square foot, and leaves the rest alone", () => {
+    const buy = (id: string, price: number) => toListing(raw({ id, price, squareFootage: 2000 }), { mode: "buy", metro: "austin", asOf: AS_OF })!;
+    const checked = withPriceChecks([buy("a", 600_000), buy("b", 700_000), buy("c", 650_000), buy("share", 32_000)]);
+    expect(checked.filter((l) => l.priceCheck).map((l) => l.id)).toEqual(["rc:share"]);
+    expect(checked.find((l) => l.id === "rc:share")!.priceCheck).toBe("$16/sq ft against about $325 for homes for sale nearby: check it's a whole home, not a share or a lot");
+  });
+
+  it("flags a rental priced like one room, by rent per bedroom", () => {
+    const rent = (id: string, price: number, bedrooms: number) => toListing(raw({ id, price, bedrooms }), { mode: "rent", metro: "austin", asOf: AS_OF })!;
+    const checked = withPriceChecks([rent("a", 1800, 2), rent("b", 2700, 3), rent("c", 1000, 1), rent("room", 1200, 6)]);
+    expect(checked.filter((l) => l.priceCheck).map((l) => l.id)).toEqual(["rc:room"]);
+    expect(checked.find((l) => l.id === "rc:room")!.priceCheck).toBe("$200 a bedroom against about $900 for rentals nearby: check it's the whole home, not one room");
+  });
+});
+
 describe("toListing", () => {
   it("maps the fields a card shows, files it under the nearest covered neighborhood, and drops the rest", () => {
     const l = toListing({ ...raw(), listingAgent: { email: "a@b.c" } } as RentCastListing, { mode: "rent", metro: "austin", asOf: AS_OF })!;
     expect(l).toMatchObject({ id: "rc:1100-Kinney-Ave,-Austin,-TX-78704", address: "1100 Kinney Ave", neighborhood: "Zilker", city: "Austin", zip: "78704", propertyType: "house", price: 3200, beds: 3, baths: 2, sqft: 1500, yearBuilt: 1962, daysOnMarket: 9, lastSeenDate: "2026-12-10" });
     expect(l.source).toEqual({ name: "RentCast API", kind: "rentcast", asOf: AS_OF });
     expect(JSON.stringify(l)).not.toContain("a@b.c");
+  });
+
+  it("keeps the unit in the address, so two units in one building don't read as one home", () => {
+    const l = toListing(raw({ id: "1914-Hearthside-Dr,-Apt-101,-Austin,-TX-78757", addressLine1: "1914 Hearthside Dr", addressLine2: "Apt 101" }), { mode: "rent", metro: "austin", asOf: AS_OF })!;
+    expect(l.address).toBe("1914 Hearthside Dr Apt 101");
   });
 
   it("leaves a year built RentCast omits unknown, and reads a missing days on market as 0", () => {
@@ -139,6 +171,19 @@ describe("the fetch script's call cap", () => {
     expect(source.kind).toBe("rentcast");
     expect(source.asOf).toBe(AS_OF);
   });
+
+  it("rebuilds the snapshot from the raw responses with no key and no call, keeping the fetch date", async () => {
+    const dir = tmp();
+    const f = vi.fn().mockImplementation(async () => new Response(JSON.stringify([raw({ addressLine2: "Apt 2" })])));
+    await run(opts(dir, f));
+    const usage = readFileSync(join(dir, "usage.json"), "utf8");
+    const snap = rebuild({ rawDir: join(dir, "raw"), snapshotFile: join(dir, "snapshot.json"), log: () => {} });
+    expect(snap.asOf).toBe(AS_OF);
+    expect(snap.listings).toHaveLength(4);
+    expect(snap.listings[0]!.address).toBe("1100 Kinney Ave Apt 2");
+    expect(f).toHaveBeenCalledTimes(4);
+    expect(readFileSync(join(dir, "usage.json"), "utf8")).toBe(usage);
+  });
 });
 
 /** loadSource writes a line to stderr when it falls back; keep the run quiet and assert on it. */
@@ -201,12 +246,38 @@ describe("serving a snapshot", () => {
     const source = new SnapshotSource("rentcast", { asOf: AS_OF, listings });
     const r = searchHomes({ mode: "rent", place: "Austin, TX", beds_min: 2, must_have: ["fenced_yard"] }, source);
     if (!r.ok) throw new Error(r.message);
-    expect(r.output.data).toEqual({ kind: "rentcast", asOf: AS_OF, label: "Listing data via RentCast API" });
+    expect(r.output.data).toEqual({ kind: "rentcast", asOf: AS_OF, label: `RentCast listings as of Dec 11, 2026` });
     // Nothing states a yard, so nothing is excluded for it and nothing claims one.
     expect(r.output.total_matches).toBe(2);
     for (const h of r.output.homes) expect(h.matched.find((c) => c.field === "must_have:fenced_yard")?.status).not.toBe("met");
     const home = getHome(listings[0]!.id, source);
-    expect(home.ok && home.output.data.label).toBe("Listing data via RentCast API");
+    expect(home.ok && home.output.data.label).toBe("RentCast listings as of Dec 11, 2026");
+  });
+
+  it("tells the model the listings are real and dated, in the tool description and every tool's text", async () => {
+    const listings = [raw(), raw({ id: "b", latitude: 30.2475, longitude: -97.7435, price: 2400, bedrooms: 2 })].map((r) => toListing(r, { mode: "rent", metro: "austin", asOf: AS_OF })!);
+    const server = createServer(new SnapshotSource("rentcast", { asOf: AS_OF, listings }), () => {});
+    const client = new Client({ name: "t", version: "1" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const text = async (name: string, args: Record<string, unknown>) => ((await client.callTool({ name, arguments: args })).content as { text: string }[])[0]!.text;
+    try {
+      const { tools } = await client.listTools();
+      const search = tools.find((t) => t.name === "search_homes")!.description!;
+      expect(search).toContain("real listings from a snapshot taken Dec 11, 2026");
+      expect(search).not.toContain("DEMO DATA");
+      const said = [
+        await text("search_homes", { mode: "rent", place: "Austin, TX" }),
+        await text("get_home", { id: listings[0]!.id }),
+        await text("compare_homes", { ids: listings.map((l) => l.id) }),
+      ];
+      for (const t of said) expect(t).not.toContain("DEMO DATA");
+      expect(said[0]).toContain("(real listings, a RentCast snapshot as of Dec 11, 2026, not live)");
+      expect(said[1]).toContain("(RentCast listings as of Dec 11, 2026: check price and availability with the listing)");
+      expect(said[2]).toContain("(real listings, a RentCast snapshot as of Dec 11, 2026, not live)");
+    } finally {
+      await client.close();
+    }
   });
 
   it("keeps RentCast out of the server: no API host or key header in runtime code", () => {

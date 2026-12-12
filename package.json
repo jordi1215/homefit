@@ -6,7 +6,7 @@
     "dev": "npm run widget:build && tsx src/server/dev.ts",
     "data:generate": "tsx scripts/generate-demo-data.ts",
     "data:rentcast": "tsx scripts/fetch-rentcast.ts",
-    "docs:query-bank": "tsx scripts/query-bank-report.ts",
+    "docs:query-bank": "HOMEFIT_DATA=demo tsx scripts/query-bank-report.ts",
     "bench": "tsx scripts/bench.ts",
     "widget:build": "tsx scripts/build-widget.ts",
     "widget:render": "tsx scripts/render-widget.ts",

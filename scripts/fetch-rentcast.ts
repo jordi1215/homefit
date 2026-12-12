@@ -3,6 +3,10 @@
  *
  *   RENTCAST_API_KEY=... npx tsx scripts/fetch-rentcast.ts --dry-run   # print the plan, no calls
  *   RENTCAST_API_KEY=... npx tsx scripts/fetch-rentcast.ts             # 4 calls
+ *   npx tsx scripts/fetch-rentcast.ts --from-raw                       # no key, no calls
+ *
+ * --from-raw rebuilds the snapshot from the responses already in data/raw/, so a
+ * change to how listings are read (a field kept, a duplicate dropped) costs no call.
  *
  * - The key comes only from the RENTCAST_API_KEY environment variable.
  * - A lifetime cap of 10 call attempts, a constant in code. Each attempt is counted
@@ -87,6 +91,10 @@ export async function run(o: RunOptions): Promise<ListingSnapshot | undefined> {
     listings.push(...mapped);
   }
 
+  return write(o, listings);
+}
+
+function write(o: Pick<RunOptions, "snapshotFile" | "asOf" | "log">, listings: Listing[]): ListingSnapshot {
   const snapshot: ListingSnapshot = {
     notice: `Real listings via RentCast API, fetched ${o.asOf}. A sample of the most recently seen listings in each metro, not every listing.`,
     asOf: o.asOf,
@@ -98,7 +106,34 @@ export async function run(o: RunOptions): Promise<ListingSnapshot | undefined> {
   return snapshot;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+/**
+ * The snapshot again from the saved raw responses: no key, no call, nothing
+ * counted against the cap. The date stays the day the responses were fetched,
+ * read from the snapshot it replaces.
+ */
+export function rebuild(o: Pick<RunOptions, "rawDir" | "snapshotFile" | "log">): ListingSnapshot {
+  if (!existsSync(o.snapshotFile)) throw new Error(`No ${o.snapshotFile} to take the fetch date from.`);
+  const { asOf } = JSON.parse(readFileSync(o.snapshotFile, "utf8")) as ListingSnapshot;
+  const listings: Listing[] = [];
+  for (const q of plan()) {
+    const file = `${o.rawDir}/${q.metro}-${q.mode}.json`;
+    if (!existsSync(file)) throw new Error(`Missing ${file}. Rebuilding needs every raw response from the last fetch.`);
+    const body = JSON.parse(readFileSync(file, "utf8")) as RentCastListing[];
+    const mapped = body.map((r) => toListing(r, { mode: q.mode, metro: q.metro, asOf })).filter((l): l is Listing => !!l);
+    o.log(`${q.mode} ${q.metro}: ${body.length} listings, ${mapped.length} kept`);
+    listings.push(...mapped);
+  }
+  return write({ ...o, asOf }, listings);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1] && process.argv.includes("--from-raw")) {
+  try {
+    rebuild({ rawDir: `${ROOT}data/raw`, snapshotFile: `${ROOT}data/rentcast-snapshot.json`, log: console.log });
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+} else if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   run({
     apiKey: process.env.RENTCAST_API_KEY,
     dryRun: process.argv.includes("--dry-run"),
