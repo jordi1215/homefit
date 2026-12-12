@@ -6,6 +6,16 @@ A ChatGPT app that finds homes to rent or buy and accounts for every criterion y
 
 ![Results at phone width](docs/screens/results-390.png)
 
+## What the research found
+
+homefit was built around research into what home searchers say they want and what frustrates them. The full notes are in [`notes/research/`](notes/research/SUMMARY.md); the user side is [`04-user-needs.md`](notes/research/04-user-needs.md). Evidence came from published surveys (NAR, Zillow, Redfin), app-store and forum complaints (Zillow reviews, Blind threads) and the portals' own pages. Most of it was read from search-result snippets rather than the full reports, and each claim in the notes is tagged sourced or inference.
+
+1. **The hard part is the match, not the supply.** 56% of buyers in NAR's 2025 profile called finding the right property the hardest step, and recent Zillow reviews complain that filters return homes they should have excluded, such as a "no HOA" filter showing HOA homes. *Drove:* the receipt, which marks every ask applied, approximated, not checked or declined instead of silently dropping it.
+2. **What people ask for is mostly not a listing field.** Of the 25 real requests in the query bank, 19 asked for something no feed has a field for, like an RV gate, no carpet or "move-in ready". *Drove:* "not stated in listing" as its own state that never hard-filters a home out, near misses when nothing fits, and the description reader that turns prose into quoted facts.
+3. **Some asks are about people, not homes.** 3 of the 25 requests asked for things like a "safe neighborhood" or a "family-friendly" area, which describe who lives there and are fair-housing risks to filter on. *Drove:* filter on the home and nearby places only, decline those asks in one line on the receipt, and keep searching on the rest.
+4. **Stale and fake listings are the loudest single complaint.** Already-sold "ghost" listings lead the portal complaints, and 43% of US renters report meeting a fraudulent listing (Apartment List). homefit can't fix the upstream feed, so the notes treat this as a basic requirement rather than the pitch, which is an inference. *Drove:* the snapshot date on every card, hiding listings not seen in 14+ days, and the price and size checks that flag numbers too low to be real.
+5. **The portals already have ChatGPT apps, and they send you back to their own site.** *Drove:* ranking only by fit, with no agent, lender or partner in the order. That the portal apps work this way comes from press coverage and their public pages, not from running them side by side.
+
 ## Try it
 
 **MCP server:** `https://homefit-theta.vercel.app/mcp`. Streamable HTTP, no auth, no login before the first search.
