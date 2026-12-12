@@ -115,6 +115,33 @@ export function withPriceChecks(listings: Listing[]): Listing[] {
   });
 }
 
+/**
+ * Takes the size off rentals whose rent per square foot is under a quarter of
+ * their metro's median. Real feeds carry the lot or the whole building as the
+ * home's size: on the second RentCast fetch, a 2 bed apartment in Cupertino at
+ * $2,800 a month listed as 6,616 sq ft. Either number may be the wrong one;
+ * the size isn't shown or matched as if it were real, and the card says what
+ * was listed and to check both. Sales are left
+ * alone, because a sale's price check already measures per square foot.
+ */
+export function withSizeChecks(listings: Listing[]): Listing[] {
+  const median = new Map<string, number>();
+  for (const metro of new Set(listings.map((l) => l.metro))) {
+    const each = listings
+      .filter((l) => l.metro === metro && l.mode === "rent" && l.sqft)
+      .map((l) => l.price / l.sqft!)
+      .sort((a, b) => a - b);
+    if (each.length) median.set(metro, each[Math.floor(each.length / 2)]!);
+  }
+  const usd2 = (n: number) => `$${n.toFixed(2)}`;
+  return listings.map((l) => {
+    const m = median.get(l.metro);
+    if (l.mode !== "rent" || !l.sqft || !m || l.price / l.sqft >= m * PRICE_CHECK_SHARE) return l;
+    const sizeCheck = `Listed as ${l.sqft.toLocaleString("en-US")} sq ft at ${usd2(l.price / l.sqft)}/sq ft, against about ${usd2(m)} for rentals nearby: the size or the rent is likely wrong, so check both`;
+    return { ...l, sqft: undefined, sizeCheck };
+  });
+}
+
 export class SnapshotSource implements ListingSource {
   readonly asOf: string;
   readonly label: string;
@@ -132,7 +159,7 @@ export class SnapshotSource implements ListingSource {
     // owns it: no handler, card or filter downstream parses listing text, and a
     // source that carries no description (every source today) is passed through
     // untouched. See src/data/extract.ts.
-    this.listings = withPriceChecks(withoutBuildingDuplicates(data.listings).map(withDescriptionFacts));
+    this.listings = withSizeChecks(withPriceChecks(withoutBuildingDuplicates(data.listings).map(withDescriptionFacts)));
     this.index = new Map(this.listings.map((l) => [l.id, l]));
   }
 

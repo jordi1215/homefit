@@ -17,6 +17,7 @@ function baseCard(l: Listing): HomeCard {
     if (c?.status === "ok" && c.value) why.push(`${TAG_LABELS[tag]} ${descriptionNote(l, tag) ?? "(listed)"}`);
   }
   if (l.priceCheck) watch.push(l.priceCheck);
+  if (l.sizeCheck) watch.push(l.sizeCheck);
   if (l.flood.status === "ok" && l.flood.value.high_risk) watch.push(`Flood zone ${l.flood.value.zone}, high risk (demo flood table)`);
   if (l.mode === "buy" && (l.hoaMonthly ?? 0) >= 250) watch.push(`HOA ${usd(l.hoaMonthly!)}/mo`);
   if (l.daysOnMarket > 60) watch.push(`On the market ${l.daysOnMarket} days: ask why`);

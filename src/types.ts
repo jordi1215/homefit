@@ -95,6 +95,11 @@ export interface Listing {
    * often than a bargain. Derived, never authored, like `descriptionFacts`.
    */
   priceCheck?: string;
+  /**
+   * Set on load when a rental's listed size can't be right for its rent; the
+   * size is then dropped from `sqft`. See withSizeChecks.
+   */
+  sizeCheck?: string;
   tags: Partial<Record<Tag, Checked<boolean>>>;
   flood: Checked<{ zone: string; high_risk: boolean }>;
   source: { name: string; kind: "demo" | "rentcast"; url?: string; asOf: string };

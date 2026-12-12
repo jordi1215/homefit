@@ -18,8 +18,9 @@ import { searchHomes, searchSummary } from "../core/search.js";
 import { errorResult, idFields, logged, searchArgFields, searchResultFields, stdoutSink, type LogSink } from "./telemetry.js";
 import { WIDGET_HTML } from "../widget/html.js";
 import { TILE_HOST } from "../core/map-tiles.js";
+import { WIDGET_URI } from "../widget/version.js";
 
-export const WIDGET_URI = "ui://homefit/app.html";
+export { WIDGET_URI };
 /** Served by api/icon.ts on the public deployment. */
 export const ICON_URL = "https://homefit-theta.vercel.app/icon.png";
 /** MCP Apps resource type: text/html;profile=mcp-app. */
@@ -48,6 +49,16 @@ export const WIDGET_RESOURCE_UI_META = {
   csp: { connectDomains: [], resourceDomains: [TILE_HOST] },
   prefersBorder: true,
   preferredDisplayMode: "inline",
+};
+
+/**
+ * The same CSP and border in the keys ChatGPT's Apps SDK documents, so the tile
+ * host is allowed whichever set ChatGPT reads.
+ */
+export const WIDGET_RESOURCE_META = {
+  ui: WIDGET_RESOURCE_UI_META,
+  "openai/widgetCSP": { connect_domains: [], resource_domains: [TILE_HOST] },
+  "openai/widgetPrefersBorder": true,
 };
 
 const usd0 = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -89,7 +100,7 @@ export function createServer(source: ListingSource = defaultSource, log: LogSink
     {
       title: "HomeFit results",
       description: "Home search results, home detail and side-by-side compare.",
-      _meta: { ui: WIDGET_RESOURCE_UI_META },
+      _meta: WIDGET_RESOURCE_META,
     },
     async () => ({
       contents: [
@@ -97,7 +108,7 @@ export function createServer(source: ListingSource = defaultSource, log: LogSink
           uri: WIDGET_URI,
           mimeType: WIDGET_MIME,
           text: WIDGET_HTML,
-          _meta: { ui: WIDGET_RESOURCE_UI_META },
+          _meta: WIDGET_RESOURCE_META,
         },
       ],
     }),

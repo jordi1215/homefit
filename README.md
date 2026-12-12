@@ -98,9 +98,10 @@ npm run dev        # MCP server on http://127.0.0.1:3000/mcp, stateless Streamab
 npm run inspector  # MCP Inspector: pick transport Streamable HTTP and that URL
 npm run harness    # the widget in a local MCP Apps host on http://127.0.0.1:4000/
 npm test           # widget build, typecheck, then every test
+npm run verify:live  # the deployment end to end, as ChatGPT meets it: PASS or FAIL per step
 ```
 
-In the Inspector, `structuredContent` carries the receipt (`criteria`) and the cards (`homes`), and the widget is the resource `ui://homefit/app.html`. `test/fixtures/query-bank.ts` holds 25 ready-made tool inputs to paste. Adding `--cli <url> --transport http --method tools/list` lists the tools with no browser, against the local server or the live one. `http://127.0.0.1:4000/legacy` runs the same widget against a mock `window.openai`, the legacy fallback.
+In the Inspector, `structuredContent` carries the receipt (`criteria`) and the cards (`homes`), and the widget is the resource `ui://homefit/app-<hash>.html`, named by a hash of the built widget so a host that caches templates by URI fetches the new one after every widget change. `test/fixtures/query-bank.ts` holds 25 ready-made tool inputs to paste. Adding `--cli <url> --transport http --method tools/list` lists the tools with no browser, against the local server or the live one. `http://127.0.0.1:4000/legacy` runs the same widget against a mock `window.openai`, the legacy fallback.
 
 The four tools are `search_homes`, `get_home`, `compare_homes` and `estimate_monthly_cost`, specified in [`docs/DESIGN.md`](docs/DESIGN.md#4-mcp-tools). All are read-only and return text as well as structured output, so they work without the widget. There is no server-side LLM, database or key: ChatGPT turns the request into the tool input, and the server applies it with plain code.
 
@@ -110,7 +111,7 @@ The four tools are `search_homes`, `get_home`, `compare_homes` and `estimate_mon
 | Integration | `test/integration` | The real server over the SDK's MCP client: every tool, the widget resource, `/health` locally and on Vercel. |
 | Widget | `test/widget` | Headless Chromium in the harness host: first render, both pin maps, the detail and compare round trips, the `window.openai` fallback, and a five-turn conversation. Writes `docs/screens/`. |
 
-`npx vitest run test/unit test/integration` is 312 of 312 and needs no browser. `npm test` adds the widget layer, which needs Chromium. Tests run on the demo data (`HOMEFIT_DATA=demo`), so a new snapshot changes no test. Each level's cases are listed in [`docs/DESIGN.md`](docs/DESIGN.md#7-test-plan).
+`npx vitest run test/unit test/integration` is 333 of 333 and needs no browser. `npm test` adds the widget layer, which needs Chromium. Tests run on the demo data (`HOMEFIT_DATA=demo`), so a new snapshot changes no test. Each level's cases are listed in [`docs/DESIGN.md`](docs/DESIGN.md#7-test-plan).
 
 Layout:
 
@@ -120,14 +121,16 @@ Layout:
 - `src/widget`: the widget on the ext-apps `App` client. `npm run widget:build` bundles it into the string the server serves, and `npm run widget:render -- '<search_homes args>'` renders the results view with no browser and checks the pin map's geometry.
 - `harness/`, `api/` and `vercel.json`: the local MCP Apps host, and the Vercel functions behind `/mcp` and `/health`.
 
-To refresh the listings, put a free RentCast key in your shell and never in the repo or in Vercel: `RENTCAST_API_KEY=… npm run data:rentcast`. Add `--dry-run` first to see the four calls it would make. It stops for good after 10 attempts, saves the raw responses to `data/raw/` (not committed) and writes `data/rentcast-snapshot.json`, which the server serves instead of the demo data. Revoke the key afterwards. `npm run data:rentcast -- --from-raw` rebuilds the snapshot from those saved responses with no key and no call, after a change to the mapping. `HOMEFIT_DATA=demo npm run dev` serves the demo data.
+To refresh the listings, put a free RentCast key in your shell and never in the repo or in Vercel: `RENTCAST_API_KEY=… npm run data:rentcast`. Add `--dry-run` first to see the seven calls it plans and which are already saved. It stops for good after 10 attempts, saves the raw responses to `data/raw/` (not committed) and writes `data/rentcast-snapshot.json`, which the server serves instead of the demo data. Revoke the key afterwards. `npm run data:rentcast -- --from-raw` rebuilds the snapshot from those saved responses with no key and no call, after a change to the mapping. `HOMEFIT_DATA=demo npm run dev` serves the demo data.
 
 `GET /health` says which snapshot is loaded without calling anything:
 
 ```bash
 curl https://homefit-theta.vercel.app/health
-# {"ok":true,"data":{"kind":"rentcast","asOf":"2026-12-12","label":"RentCast listings as of Dec 12, 2026","listings":2804},"version":"1.0.0"}
+# {"ok":true,"data":{"kind":"rentcast","asOf":"2026-12-12","label":"RentCast listings as of Dec 12, 2026","listings":2804},"version":"1.0.0","widget":"ui://homefit/app-<hash>.html"}
 ```
+
+`npm run verify:live` checks the deployment the way ChatGPT meets it: `/health`, then over MCP the tool list, the widget template (its street-map and "no photo" code, the tile host in both `_meta.ui.csp` and `openai/widgetCSP`, and that it is this checkout's build), a real Cupertino search, and finally that template rendered in Chromium under the CSP it declares, loading real OpenStreetMap tiles. It saves `verify-live.png` and exits 1 on any failure. Pass a URL to check another server: `npm run verify:live -- http://127.0.0.1:3000/mcp`.
 
 The server runs on Vercel Hobby, the free tier. Other deployment URLs sit behind Vercel Authentication, so use the one above.
 
