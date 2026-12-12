@@ -95,6 +95,11 @@ describe("toListing", () => {
     expect(toListing(raw(), { mode: "buy", metro: "austin", asOf: AS_OF })!.tags.no_hoa).toBeUndefined();
   });
 
+  it("cleans a city RentCast tagged, and files it in the right area", () => {
+    const l = toListing(raw({ city: "Losgatos_1", state: "CA", zipCode: "95032", latitude: 37.2597, longitude: -121.9661 }), { mode: "buy", metro: "sf_peninsula", asOf: AS_OF })!;
+    expect([l.city, l.metro, l.neighborhood]).toEqual(["Los Gatos", "south_bay", "Los Gatos"]);
+  });
+
   it("files a listing away from every covered neighborhood under its city", () => {
     expect(toListing(raw({ city: "Cedar Park", latitude: 30.5052, longitude: -97.8203 }), { mode: "rent", metro: "austin", asOf: AS_OF })!.neighborhood).toBe("Cedar Park");
   });

@@ -2,7 +2,7 @@
 
 A ChatGPT app that finds homes to rent or buy and accounts for every criterion you give it. Each search returns a receipt that marks each ask applied, approximated, not checked or declined, and each card says why the home fits and what to watch out for.
 
-> **Real listings, as a snapshot.** The server answers from 1,577 real listings in Austin, TX, the SF Peninsula and the South Bay around Cupertino, taken from RentCast on Dec 12, 2026. Every card, tool response and the `search_homes` description says they are as of that date and not live, so price and availability need checking with the listing. RentCast has no field for pets, laundry, yard, garage or flood zone, so those come back marked not checked on every home rather than guessed. The 123 synthetic listings the app was built on are still there behind `HOMEFIT_DATA=demo`, which the tests and screenshots use.
+> **Real listings, as a snapshot.** The server answers from 2,804 real listings in Austin, TX, the SF Peninsula and the South Bay around Cupertino, taken from RentCast on Dec 12, 2026. Every card, tool response and the `search_homes` description says they are as of that date and not live, so price and availability need checking with the listing. RentCast has no field for pets, laundry, yard, garage or flood zone, so those come back marked not checked on every home rather than guessed. The 123 synthetic listings the app was built on are still there behind `HOMEFIT_DATA=demo`, which the tests and screenshots use.
 
 ![Results at phone width](docs/screens/results-390.png)
 
@@ -32,7 +32,7 @@ Asks to try, with what the snapshot returns. The screenshots are from the demo d
 
 ## Why a snapshot, and how it would refresh
 
-RentCast's free plan allows 50 calls a month, and a search that called it live would spend one per question and wait on it. So `npm run data:rentcast` makes seven calls (rent and sale in each of the three areas, and a second Peninsula sale call, since the first came back mostly East Bay), skips any it has already saved, and the server answers from the saved file: a search runs in-process, at a p95 of about 1.5 ms over all 1,577 listings. That is also how HiringCafe works: it indexes job posts ahead of time and searches its own index, rather than querying each company's site per search.
+RentCast's free plan allows 50 calls a month, and a search that called it live would spend one per question and wait on it. So `npm run data:rentcast` makes seven calls (rent and sale in each of the three areas, and a second Peninsula sale call, since the first came back mostly East Bay), skips any it has already saved, and the server answers from the saved file: a search runs in-process, at a p95 of about 1.8 ms over all 2,804 listings. That is also how HiringCafe works: it indexes job posts ahead of time and searches its own index, rather than querying each company's site per search.
 
 In production a scheduled job (a weekly cron in GitHub Actions or Vercel) would run the same four calls, commit the new snapshot and redeploy: about 17 calls a month, under the free limit. Listings carry the date they were last seen, a listing not seen for 14 days is hidden as stale, and every card carries the snapshot date, so a stale result says so. Loading the snapshot also drops the same unit listed once per building, and marks a price far below its neighbors (a $32,000 timeshare share, a one-room rental listed as a 6-bed) with "check it's the whole home" and ranks it lower.
 
@@ -57,7 +57,7 @@ Every tool call writes one JSON line to stdout, which Vercel captures: the tool,
 - Criteria declined rate, the fair-housing signal: how often someone asks for something the server refuses to filter on.
 - Approximated and not-stated rates, which say which field to add next.
 
-Latency is measured, not assumed: `npm run bench` times all four tools against the real server over 500 searches a run, and `search_homes` sits at a p50 of 0.86 ms and a p95 of 1.46 ms on the real snapshot (one run; 0.68 and 1.19 ms on the demo data, median of 5 runs), which is the server's own compute and excludes the network and Vercel's cold start.
+Latency is measured, not assumed: `npm run bench` times all four tools against the real server over 500 searches a run, and `search_homes` sits at a p50 of 0.96 ms and a p95 of 1.81 ms on the real snapshot (one run; 0.68 and 1.19 ms on the demo data, median of 5 runs), which is the server's own compute and excludes the network and Vercel's cold start.
 
 Clicks to a listing cannot be measured yet, because RentCast gives no listing URL, so cards carry no outbound link. Every field, the metric it feeds and what is left out on purpose are in [`docs/MEASUREMENT.md`](docs/MEASUREMENT.md).
 
@@ -74,7 +74,7 @@ Searching stays free, and ranking is never for sale. OpenAI's app rules bar ads 
 - **Saved searches and alerts.** They need storage, email and a write tool with approval.
 - **Photos and schools.** No free licensed source. Each card says "no photo" where a photo would go, so an empty tile doesn't read as a broken one.
 - **Crime, "safe neighborhood", noise, Walk Score.** Fair-housing risk or branding rules. "Safe neighborhood" is declined with an explanation, not ignored.
-- **Embeddings and reranking.** No visible gain at 1,577 listings, where filters leave a few dozen homes to rank. Worth revisiting with description text.
+- **Embeddings and reranking.** No visible gain at 2,804 listings, where filters leave a few dozen homes to rank. Worth revisiting with description text.
 - **ChatGPT directory submission.** Review takes weeks, and the server URL works today.
 
 The reasons are in [`docs/DESIGN.md`](docs/DESIGN.md#10-cut-and-why).
@@ -83,7 +83,7 @@ The reasons are in [`docs/DESIGN.md`](docs/DESIGN.md#10-cut-and-why).
 
 - The only live ChatGPT run was Dec 10, on the free plan and the demo data. Search, chip tap, Show cheaper, compare, tour checklist and near misses all worked. The real snapshot and the inline map have landed since.
 - The snapshot is taken by hand. The scheduled refresh above is designed, not built.
-- RentCast's own fields set the limits: no pets, laundry, yard, garage, description or flood zone, and about 1 in 5 listings has no year built. The Bay Area snapshot reaches the East Bay too, and a "Peninsula" search leaves East Bay and South Bay cities out. A Peninsula sale search is thin: RentCast's first 20-mile sale call returned no home in San Mateo, Redwood City or Burlingame, which the second call is there to fix.
+- RentCast's own fields set the limits: no pets, laundry, yard, garage, description or flood zone, and about 1 in 5 listings has no year built. The Bay Area snapshot reaches the East Bay too, and a "Peninsula" search leaves East Bay and South Bay cities out. RentCast's first 20-mile Peninsula sale call returned no home in San Mateo, Redwood City or Burlingame; the second, 10 miles around Redwood City, added 394, so a Peninsula sale search now finds homes there.
 - `preferredDisplayMode: "inline"` is set on the resource, but where ChatGPT reads it is unverified.
 - Commute times are estimates, not routing. They land within about 5 minutes of real drive times on the six city pairs in `test/unit/commute.test.ts`.
 - The map draws OpenStreetMap's own street tiles under the pins, credited on the map as its tile policy asks, and the widget's CSP names that one host. OpenStreetMap's free tiles are for light use and can be withdrawn; at scale this would move to a paid or self-hosted tile server. If tiles fail to load, the plain pin map shows instead.
@@ -126,7 +126,7 @@ To refresh the listings, put a free RentCast key in your shell and never in the 
 
 ```bash
 curl https://homefit-theta.vercel.app/health
-# {"ok":true,"data":{"kind":"rentcast","asOf":"2026-12-12","label":"RentCast listings as of Dec 12, 2026","listings":1577},"version":"1.0.0"}
+# {"ok":true,"data":{"kind":"rentcast","asOf":"2026-12-12","label":"RentCast listings as of Dec 12, 2026","listings":2804},"version":"1.0.0"}
 ```
 
 The server runs on Vercel Hobby, the free tier. Other deployment URLs sit behind Vercel Authentication, so use the one above.
